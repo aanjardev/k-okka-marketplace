@@ -20,7 +20,7 @@ export default function Chat() {
       </p>
       <div className="flex h-[max(480px,calc(100dvh-220px))] overflow-hidden rounded-xl bg-white shadow-sm">
         <aside
-          className={`w-full overflow-auto border-r md:block md:w-[380px] ${mobile ? "hidden" : ""}`}
+          className={`w-full overflow-auto bg-surface-low md:block md:w-[380px] ${mobile ? "hidden" : ""}`}
         >
           <div className="space-y-4 p-5">
             <h1 className="heading">Chat & Pesan</h1>
@@ -42,7 +42,7 @@ export default function Chat() {
                     select(i);
                     setMobile(true);
                   }}
-                  className={`line w-full border-t p-5 text-left ${i === index ? "bg-teal-50" : ""}`}
+                  className={`line w-full border-l-4 p-5 text-left ${i === index ? "bg-white border-brand" : "border-transparent"}`}
                 >
                   <Store />
                   <span className="min-w-0">
@@ -72,7 +72,7 @@ export default function Chat() {
               <p className="text-xs text-primary">Online · Simulasi lokal</p>
             </div>
           </div>
-          <div className="flex flex-1 flex-col-reverse gap-4 overflow-auto bg-slate-50 p-5">
+          <div className="flex flex-1 flex-col-reverse gap-4 overflow-auto bg-background p-5">
             {messages[index]
               .slice()
               .reverse()
@@ -84,7 +84,7 @@ export default function Chat() {
                   {m}
                 </p>
               ))}
-            <p className="mr-auto rounded-xl bg-white p-4">
+            <p className="mr-auto rounded-xl shadow-xs bg-white p-4">
               Halo! Ada yang bisa kami bantu?
             </p>
             <Link

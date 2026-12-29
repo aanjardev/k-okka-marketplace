@@ -129,7 +129,7 @@ export default function Store({ children }: { children: React.ReactNode }) {
               </div>
             ) : (
               <>
-                <nav className="hidden gap-5 text-sm font-bold xl:flex">
+                <nav className="hidden gap-6 rounded-lg bg-surface-low px-4 py-2 text-[13px] leading-4 font-semibold xl:flex">
                   <Link
                     href="/"
                     aria-current={path === "/" ? "page" : undefined}
@@ -147,7 +147,7 @@ export default function Store({ children }: { children: React.ReactNode }) {
                   </Link>
                 </nav>
                 <form
-                  className="line min-w-0 flex-1 rounded-full bg-[#f0f2fa] px-3 py-2.5 focus-within:ring-2 focus-within:ring-primary"
+                  className="line min-w-0 flex-1 rounded-full bg-surface-low md:rounded-xl px-3 py-2.5 focus-within:ring-2 focus-within:ring-primary"
                   onSubmit={(e) => {
                     e.preventDefault();
                     filter(
@@ -188,7 +188,7 @@ export default function Store({ children }: { children: React.ReactNode }) {
                 >
                   <ShoppingBag />
                   {count > 0 && (
-                    <sup className="absolute -top-2 -right-2 rounded-full bg-orange-700 ring-2 ring-white px-1 text-[10px] leading-4 text-white">
+                    <sup className="absolute -top-2 -right-2 rounded-full bg-promo ring-2 ring-white px-1 text-[10px] leading-4 text-white">
                       {count}
                     </sup>
                   )}
@@ -198,7 +198,7 @@ export default function Store({ children }: { children: React.ReactNode }) {
                   className="line ml-1"
                   aria-label="Akun"
                 >
-                  <span className="rounded-full bg-teal-50 p-1.5 text-primary ring-1 ring-teal-200">
+                  <span className="rounded-full bg-mint/30 p-1.5 text-primary ring-1 ring-mint">
                     <User />
                   </span>
                   <b className="hidden lg:block">Alex W.</b>
@@ -246,7 +246,7 @@ export default function Store({ children }: { children: React.ReactNode }) {
             </div>
           </div>
         </footer>
-        <nav className="fixed inset-x-0 bottom-0 z-30 flex justify-around bg-white py-3 text-[10px] font-semibold text-slate-600 shadow-[0_-2px_12px_#0001] md:hidden [&>*]:grid [&>*]:justify-items-center [&>*]:gap-1">
+        <nav className="fixed inset-x-0 bottom-0 z-30 flex justify-around bg-white py-3 text-[10px] font-semibold text-ink shadow-[0_-2px_12px_#0001] md:hidden [&>*]:grid [&>*]:justify-items-center [&>*]:gap-1">
           <Link
             href="/"
             aria-current={path === "/" ? "page" : undefined}
@@ -283,7 +283,7 @@ export default function Store({ children }: { children: React.ReactNode }) {
             </button>
           </div>
           <div
-            className="grid gap-3 [&>*]:rounded-lg [&>*]:bg-slate-50 [&>*]:p-4 [&>*]:text-left"
+            className="grid gap-3 [&>*]:rounded-lg [&>*]:bg-surface-low [&>*]:p-4 [&>*]:text-left"
             onClick={() => modal.current?.close()}
           >
             {panel === "Kategori" ? (

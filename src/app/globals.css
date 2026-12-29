@@ -39,11 +39,21 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
+  --color-surface-low: #f2f3ff;
+  --color-surface-mid: #eaedff;
+  --color-surface-high: #dae2fd;
+  --color-inverse: #283044;
+  --color-brand: #0f766e;
+  --color-mint: #9cf2e8;
+  --color-promo: #fd761a;
+  --color-peach: #ffdbca;
+  --color-ink: #3e4947;
+  --color-subtle: #6e7977;
+  --radius-sm: 4px;
+  --radius-md: 6px;
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
 }
@@ -72,7 +82,7 @@
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
+  --radius: 0.5rem;
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: oklch(0.205 0 0);
@@ -133,6 +143,15 @@
   --primary-foreground: white;
   --foreground: #131b2e;
   --background: #faf8ff;
+  --secondary: #9d4300;
+  --secondary-foreground: white;
+  --muted: #f2f3ff;
+  --muted-foreground: #3e4947;
+  --border: #bdc9c666;
+  --input: #bdc9c6;
+  --ring: #006a63;
+  --destructive: #ba1a1a;
+  accent-color: var(--primary);
 }
 button,
 select {
@@ -169,23 +188,23 @@ html {
     @apply flex flex-wrap items-center justify-between gap-3;
   }
   .heading {
-    @apply text-lg font-bold tracking-tight md:text-xl;
+    @apply text-lg font-bold tracking-[-0.01em] md:text-xl;
   }
   .muted {
-    @apply text-sm leading-relaxed text-slate-600;
+    @apply text-[13px] leading-[18px] text-ink;
   }
   .action,
   .outline-btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-3 text-sm font-bold transition disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-[13px] leading-5 font-bold transition disabled:cursor-not-allowed disabled:opacity-50;
   }
   .action {
-    @apply bg-primary text-white hover:bg-teal-700;
+    @apply bg-primary text-white hover:bg-brand;
   }
   .outline-btn {
-    @apply border border-teal-700 bg-white text-primary hover:bg-teal-50;
+    @apply bg-surface-low text-primary hover:bg-surface-mid;
   }
   .field {
-    @apply min-w-0 rounded-lg border bg-white p-2.5 text-sm focus:outline-teal-600;
+    @apply min-w-0 rounded-lg border border-transparent bg-surface-low p-2.5 text-sm focus:outline-brand;
   }
   .rail {
     @apply flex overflow-x-auto [scrollbar-width:none];
@@ -194,13 +213,13 @@ html {
     @apply size-5 shrink-0;
   }
   .store {
-    @apply text-sm;
+    @apply text-sm leading-[22px];
   }
   .store a:hover {
     @apply underline underline-offset-4;
   }
   dialog {
-    @apply m-auto max-h-[90dvh] w-[min(92vw,480px)] rounded-2xl p-6 text-foreground backdrop:bg-slate-950/50;
+    @apply m-auto max-h-[90dvh] w-[min(92vw,480px)] rounded-2xl p-6 text-foreground backdrop:bg-foreground/50 backdrop:backdrop-blur-xs;
   }
   .steps {
     @apply grid gap-6 py-6 lg:grid-cols-[minmax(0,2fr)_minmax(320px,1fr)];
@@ -210,55 +229,22 @@ html {
 @layer components {
   .promo {
     background:
-      radial-gradient(circle at 84% 43%, #20a486, transparent 33%),
-      linear-gradient(115deg, #004e49, #08766d 65%, #005c52);
-    container-type: inline-size;
-  }
-  .promo::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -2;
-    background: repeating-radial-gradient(
-      circle at 86% 44%,
-      transparent 0 32px,
-      #ffffff1a 33px,
-      transparent 34px
-    );
-    mask-image: linear-gradient(to left, black, transparent 64%);
-  }
-  .pack {
-    display: none;
+      radial-gradient(circle at 90% 90%, #71f8e422, transparent 35%),
+      radial-gradient(circle at 8% 5%, #fd761a15, transparent 30%),
+      linear-gradient(90deg, var(--primary), var(--color-brand), #005c52);
   }
   .banner {
     max-width: 36rem;
   }
-  @container (width >= 620px) {
-    .pack {
-      display: block;
-      position: absolute;
-      z-index: -1;
-      right: 6%;
-      top: 46%;
-      translate: 0 -50%;
-      width: min(23%, 210px);
-    }
-    .banner {
-      max-width: min(68%, 36rem);
-    }
+  .banner h1 {
+    letter-spacing: -0.02em;
   }
   .store nav [aria-current="page"] {
     color: var(--primary);
-    font-weight: 800;
-    position: relative;
+    font-weight: 700;
   }
-  .store nav [aria-current="page"]::after {
-    content: "";
-    position: absolute;
-    inset: auto 12% -7px;
-    height: 3px;
-    border-radius: 4px;
-    background: #0d9488;
+  .store nav [aria-current="page"] svg {
+    fill: var(--color-mint);
   }
   .store header :is(a, button):hover,
   .store nav button:hover {
@@ -270,7 +256,7 @@ html {
   }
   .sale-item progress {
     appearance: none;
-    background: #ffedd5;
+    background: var(--color-peach);
     border-radius: 1rem;
     overflow: hidden;
   }
@@ -278,16 +264,16 @@ html {
     background: transparent;
   }
   .sale-item progress::-webkit-progress-value {
-    background: linear-gradient(90deg, #f97316, #dc4420);
+    background: var(--color-promo);
     border-radius: 1rem;
   }
   .sale-item progress::-moz-progress-bar {
-    background: #ea580c;
+    background: var(--color-promo);
   }
   .panel,
   .sale-item,
   .store article {
-    outline: 1px solid #102a3009;
+    outline: 1px solid #131b2e08;
   }
   .store svg,
   aside svg {
@@ -297,7 +283,7 @@ html {
     text-decoration: none;
   }
   :is(button, a, select):focus-visible {
-    outline: 3px solid #0d9488;
+    outline: 3px solid var(--color-brand);
     outline-offset: 3px;
     box-shadow: 0 0 0 3px white;
   }

@@ -23,7 +23,7 @@ export function Summary({ order }: { order: Order }) {
       <div className="row text-primary">
         Diskon voucher <b>−{rupiah(order.discount)}</b>
       </div>
-      <div className="row border-t pt-4 text-lg font-bold">
+      <div className="row rounded-xl bg-surface-low p-4 text-lg font-bold text-primary">
         Total{" "}
         <strong className="text-primary">
           {rupiah(subtotal + order.fee - order.discount)}
@@ -90,7 +90,7 @@ export default function Purchase({ checkout = false }: { checkout?: boolean }) {
       <Link className="text-primary" href={checkout ? "/cart" : "/"}>
         ← Kembali ke {checkout ? "Keranjang" : "Beranda"}
       </Link>
-      <h1 className="mt-4 text-2xl font-extrabold md:text-3xl">
+      <h1 className="mt-4 text-[26px] leading-[34px] tracking-[-0.02em] font-bold md:text-[32px] md:leading-10">
         {checkout ? "Pengiriman dan Pembayaran" : "Keranjang Belanja"}
       </h1>
       {!lines.length ? (
@@ -171,7 +171,9 @@ export default function Purchase({ checkout = false }: { checkout?: boolean }) {
                       Pisang cokelat · {cart[p.image]} paket
                     </p>
                     <div className="row">
-                      <b>{rupiah(cart[p.image] * p.price)}</b>
+                      <b className="text-base text-primary">
+                        {rupiah(cart[p.image] * p.price)}
+                      </b>
                       {!checkout && (
                         <div className="line">
                           <button

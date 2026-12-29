@@ -85,18 +85,18 @@ export default function Admin() {
   const order = orders.find((o) => o.id === modal);
   return (
     <div className="min-h-screen text-sm lg:grid lg:grid-cols-[288px_minmax(0,1fr)] [&_svg]:size-5">
-      <aside className="bg-[#131b2e] p-5 text-slate-200 print:hidden lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto">
+      <aside className="bg-inverse p-5 text-[#eef0ff] print:hidden lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto">
         <Link href="/" className="line text-xl font-extrabold text-white">
           <Store />
-          K-OkkA <span className="rounded bg-teal-700 px-2 text-xs">PRO</span>
+          K-OkkA <span className="rounded bg-brand px-2 text-xs">PRO</span>
         </Link>
-        <p className="mb-5 pl-7 text-[10px] tracking-widest text-teal-200">
+        <p className="mb-5 pl-7 text-[10px] tracking-widest text-mint">
           SELLER CENTER V2
         </p>
         <nav className="rail lg:block">
           {menus.map(([group, ...entries], i) => (
             <div key={group}>
-              <h2 className="mt-6 mb-2 hidden text-[10px] font-bold tracking-wider text-slate-400 lg:block">
+              <h2 className="mt-6 mb-2 hidden text-[10px] font-bold tracking-wider text-surface-high lg:block">
                 {group}
               </h2>
               <div className="flex lg:block">
@@ -105,7 +105,7 @@ export default function Admin() {
                   return (
                     <button
                       key={label}
-                      className={`line w-full gap-3 rounded-lg px-3 py-3 whitespace-nowrap hover:bg-teal-900 ${!i ? "bg-teal-700 text-white" : ""}`}
+                      className={`line w-full gap-3 rounded-lg px-3 py-3 whitespace-nowrap hover:bg-teal-900 ${!i ? "bg-brand text-white" : ""}`}
                       onClick={() => {
                         if (!i) window.scrollTo(0, 0);
                         else if (label === "Pesanan Masuk")
@@ -141,7 +141,7 @@ export default function Admin() {
             <button aria-label="Notifikasi" onClick={() => open("Notifikasi")}>
               <Bell />
             </button>
-            <span className="rounded-full bg-teal-100 p-2 font-bold text-primary">
+            <span className="rounded-full bg-mint/50 p-2 font-bold text-primary">
               BS
             </span>
             <div>
@@ -177,7 +177,7 @@ export default function Admin() {
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {[Wallet, ShoppingCart, Store, ChartColumn].map((Icon, i) => (
               <div className="rounded-xl bg-white p-4 shadow-sm" key={i}>
-                <div className="row text-[10px] font-bold text-slate-600">
+                <div className="row text-[10px] font-bold text-ink">
                   {
                     [
                       "TOTAL PENJUALAN (GMV)",
@@ -189,7 +189,7 @@ export default function Admin() {
                   <Icon
                     className={
                       [
-                        "text-teal-700",
+                        "text-brand",
                         "text-sky-700",
                         "text-orange-700",
                         "text-indigo-700",
@@ -200,7 +200,7 @@ export default function Admin() {
                 <p className="my-4 text-xl font-extrabold">
                   {["Rp 48.250.000", "1.280", "84 Toko", "Rp 2.450.000"][i]}
                 </p>
-                <p className="text-xs font-semibold text-teal-700">
+                <p className="text-xs font-semibold text-brand">
                   {
                     [
                       "+14.2% vs bulan lalu",
@@ -236,7 +236,7 @@ export default function Admin() {
                 <button
                   key={s}
                   onClick={() => setTab(i)}
-                  className={`border-b-2 pb-3 text-xs font-bold whitespace-nowrap ${i === tab ? "border-primary text-primary" : "border-transparent text-slate-500"}`}
+                  className={`border-b-2 pb-3 text-xs font-bold whitespace-nowrap ${i === tab ? "border-primary text-primary" : "border-transparent text-subtle"}`}
                 >
                   {s} (
                   {i
@@ -256,7 +256,7 @@ export default function Admin() {
             />
             <div className="overflow-auto">
               <table className="w-full text-left text-xs whitespace-nowrap [&_td]:p-3 [&_th]:p-3">
-                <thead className="bg-slate-50 text-slate-600">
+                <thead className="bg-surface-low text-ink">
                   <tr>
                     {[
                       "ID Pesanan",
@@ -282,7 +282,7 @@ export default function Admin() {
                       </td>
                       <td>
                         <span
-                          className={`inline-flex items-center gap-1.5 rounded-full px-2 py-1 font-semibold before:size-1.5 before:rounded-full before:bg-current ${["", "bg-amber-50 text-amber-900", "bg-sky-50 text-sky-800", "bg-teal-50 text-primary", "bg-rose-50 text-rose-800"][statuses.indexOf(o.status)]}`}
+                          className={`inline-flex items-center gap-1.5 rounded-full px-2 py-1 font-semibold before:size-1.5 before:rounded-full before:bg-current ${["", "bg-amber-50 text-amber-900", "bg-sky-50 text-sky-800", "bg-mint/30 text-primary", "bg-rose-50 text-rose-800"][statuses.indexOf(o.status)]}`}
                         >
                           {o.status}
                         </span>
@@ -307,15 +307,20 @@ export default function Admin() {
         </main>
       </div>
       <dialog ref={ref} aria-label={modal} className="w-[min(92vw,800px)]">
-        <div className="row mb-6">
-          <h2 className="heading">{modal}</h2>
+        <div className="row -mx-6 -mt-6 mb-5 bg-surface-low px-6 py-4">
+          <h2 className="line heading">
+            {modal === "Tambah Produk Baru" && (
+              <Package className="size-10! rounded-xl bg-primary p-2.5 text-white" />
+            )}
+            {modal}
+          </h2>
           <button aria-label="Tutup" onClick={() => ref.current?.close()}>
             <X />
           </button>
         </div>
         {modal === "Tambah Produk Baru" ? (
           <form
-            className="grid gap-4 sm:grid-cols-2 [&_label]:grid [&_label]:gap-2"
+            className="grid gap-4 text-[13px] font-semibold sm:grid-cols-2 [&_label]:grid [&_label]:gap-2"
             onSubmit={(e) => {
               e.preventDefault();
               const form = new FormData(e.currentTarget);
@@ -352,7 +357,7 @@ export default function Admin() {
             <label className="sm:col-span-2">
               Foto Produk Resmi
               <input
-                className="field border-dashed p-6"
+                className="field border-dashed border-mint p-6 file:mr-3 file:font-semibold file:text-primary"
                 type="file"
                 accept="image/png,image/jpeg"
               />
@@ -386,7 +391,7 @@ export default function Admin() {
               Demo hanya menyimpan nama, harga, dan status selama halaman
               terbuka.
             </p>
-            <div className="row sm:col-span-2">
+            <div className="row -mx-6 -mb-6 bg-surface-low px-6 py-4 sm:col-span-2">
               <button className="outline-btn">Simpan Draf</button>
               <button type="button" onClick={() => ref.current?.close()}>
                 Batalkan

@@ -30,7 +30,7 @@ export default function Tracking() {
       <div className="panel mt-5 space-y-6">
         <div className="row">
           <b>#KO-1024 · Simulasi</b>
-          <span className="rounded-full bg-teal-50 px-4 py-2 font-bold text-primary">
+          <span className="rounded-full bg-mint/30 px-4 py-2 font-bold text-primary">
             {received ? "Selesai" : "Dalam Pengiriman"}
           </span>
         </div>
@@ -38,14 +38,16 @@ export default function Tracking() {
           {[CheckCircle2, Package, Truck, House].map((Icon, i) => (
             <div
               key={i}
-              className={`grid justify-items-center gap-3 border-t-4 pt-3 text-xs font-bold ${i <= stage ? "border-primary text-primary" : "text-slate-500"}`}
+              className={`grid justify-items-center gap-3 border-t-4 pt-3 text-xs font-bold ${i === stage && !received ? "border-secondary text-secondary" : i <= stage ? "border-primary text-primary" : "text-subtle"}`}
             >
-              <Icon />
+              <Icon
+                className={`size-9! rounded-full p-2 ${i === stage && !received ? "bg-secondary text-white" : i <= stage ? "bg-brand text-white" : "bg-surface-mid"}`}
+              />
               {["Dibayar", "Dikemas", "Dikirim", "Diterima"][i]}
             </div>
           ))}
         </div>
-        <div className="row rounded-xl bg-slate-50 p-4">
+        <div className="row rounded-xl bg-surface-low p-4">
           <span>{data.shipping} · Resi DEMO1024</span>
           <button
             className="line text-primary"

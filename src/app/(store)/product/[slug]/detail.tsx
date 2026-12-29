@@ -55,15 +55,19 @@ export default function Detail({ p }: { p: (typeof products)[number] }) {
           <b className="line text-primary">
             <ShieldCheck /> Official Store · K-OkkA
           </b>
-          <h1 className="text-2xl font-extrabold md:text-3xl">{p.name}</h1>
+          <h1 className="text-[26px] leading-[34px] tracking-[-0.02em] font-bold md:text-[32px] md:leading-10">
+            {p.name}
+          </h1>
           <a href="#reviews" className="line">
             <Star className="fill-amber-400 text-amber-400" />
             4.9 | 2 ulasan | {p.sold} terjual
           </a>
-          <div className="panel bg-teal-50">
+          <div className="panel bg-surface-low">
             <div className="row">
-              <b className="text-3xl text-primary">{rupiah(p.price)}</b>
-              <span className="text-orange-800">
+              <b className="text-[32px] leading-10 text-primary">
+                {rupiah(p.price)}
+              </b>
+              <span className="text-secondary">
                 -20% <s>{rupiah(p.price * 1.25)}</s>
               </span>
             </div>
@@ -80,7 +84,7 @@ export default function Detail({ p }: { p: (typeof products)[number] }) {
               <Link
                 href={`/product/${q.image}`}
                 key={q.image}
-                className={`rounded-lg border px-3 py-2 ${p === q || p.image === q.image ? "border-primary bg-teal-50 text-primary" : ""}`}
+                className={`rounded-lg border px-3 py-2 ${p.image === q.image ? "border-brand bg-white text-primary" : ""}`}
               >
                 {[1, 2, 3, 5, 4, 10][i]} bungkus
               </Link>
@@ -115,7 +119,7 @@ export default function Detail({ p }: { p: (typeof products)[number] }) {
               Chat
             </Link>
             <button
-              className="outline-btn flex-1"
+              className="outline-btn flex-1 border border-primary"
               disabled={qty > available}
               onClick={() => {
                 change(p.image, qty);
