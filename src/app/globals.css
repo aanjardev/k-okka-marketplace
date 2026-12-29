@@ -129,15 +129,80 @@
   }
 }
 :root {
-  --primary: #0f766e;
+  --primary: #005c55;
   --primary-foreground: white;
-  --foreground: #152c32;
-  --background: #f8fafc;
+  --foreground: #131b2e;
+  --background: #faf8ff;
 }
-button, select { cursor: pointer; }
-html { scroll-padding-top: 9rem; }
+button,
+select {
+  cursor: pointer;
+}
+html {
+  scroll-padding-top: 9rem;
+}
 @media (prefers-reduced-motion: no-preference) {
-  html { scroll-behavior: smooth; }
-  .banner { animation: reveal .45s ease-out; }
-  @keyframes reveal { from { opacity: .4; transform: translateX(8px); } }
+  html {
+    scroll-behavior: smooth;
+  }
+  .banner {
+    animation: reveal 0.45s ease-out;
+  }
+  @keyframes reveal {
+    from {
+      opacity: 0.4;
+      transform: translateX(8px);
+    }
+  }
+}
+@layer components {
+  .wrap {
+    @apply mx-auto w-full max-w-[1440px] px-4 md:px-6;
+  }
+  .panel {
+    @apply rounded-xl bg-white p-4 shadow-sm md:p-6;
+  }
+  .line {
+    @apply flex items-center gap-2;
+  }
+  .row {
+    @apply flex flex-wrap items-center justify-between gap-3;
+  }
+  .heading {
+    @apply text-lg font-bold tracking-tight md:text-xl;
+  }
+  .muted {
+    @apply text-sm leading-relaxed text-slate-600;
+  }
+  .action,
+  .outline-btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-3 text-sm font-bold transition disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .action {
+    @apply bg-primary text-white hover:bg-teal-700;
+  }
+  .outline-btn {
+    @apply border border-teal-700 bg-white text-primary hover:bg-teal-50;
+  }
+  .field {
+    @apply min-w-0 rounded-lg border bg-white p-2.5 text-sm focus:outline-teal-600;
+  }
+  .rail {
+    @apply flex overflow-x-auto [scrollbar-width:none];
+  }
+  .store svg {
+    @apply size-5 shrink-0;
+  }
+  .store {
+    @apply text-sm;
+  }
+  .store a:hover {
+    @apply underline underline-offset-4;
+  }
+  dialog {
+    @apply m-auto max-h-[90dvh] w-[min(92vw,480px)] rounded-2xl p-6 text-foreground backdrop:bg-slate-950/50;
+  }
+  .steps {
+    @apply grid gap-6 py-6 lg:grid-cols-[minmax(0,2fr)_minmax(320px,1fr)];
+  }
 }
