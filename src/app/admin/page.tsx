@@ -186,7 +186,16 @@ export default function Admin() {
                       "PLATFORM FEE NET",
                     ][i]
                   }
-                  <Icon className="text-primary" />
+                  <Icon
+                    className={
+                      [
+                        "text-teal-700",
+                        "text-sky-700",
+                        "text-orange-700",
+                        "text-indigo-700",
+                      ][i]
+                    }
+                  />
                 </div>
                 <p className="my-4 text-xl font-extrabold">
                   {["Rp 48.250.000", "1.280", "84 Toko", "Rp 2.450.000"][i]}
@@ -273,7 +282,7 @@ export default function Admin() {
                       </td>
                       <td>
                         <span
-                          className={`rounded-full px-2 py-1 font-semibold ${o.status === statuses[1] ? "bg-orange-100 text-orange-900" : "bg-teal-50 text-primary"}`}
+                          className={`inline-flex items-center gap-1.5 rounded-full px-2 py-1 font-semibold before:size-1.5 before:rounded-full before:bg-current ${["", "bg-amber-50 text-amber-900", "bg-sky-50 text-sky-800", "bg-teal-50 text-primary", "bg-rose-50 text-rose-800"][statuses.indexOf(o.status)]}`}
                         >
                           {o.status}
                         </span>

@@ -12,7 +12,8 @@ import {
   ArrowRight,
   Zap,
   Ticket,
-  GraduationCap,
+  PackageOpen,
+  Sparkle,
   LayoutGrid,
   CakeSlice,
   Coffee,
@@ -66,6 +67,16 @@ const categories = [
   Tags,
   LayoutGrid,
 ];
+const tones = [
+  "bg-teal-50 text-teal-700",
+  "bg-amber-50 text-amber-800",
+  "bg-orange-50 text-orange-700",
+  "bg-sky-50 text-sky-700",
+  "bg-rose-50 text-rose-700",
+  "bg-emerald-50 text-emerald-700",
+  "bg-orange-50 text-orange-700",
+  "bg-slate-100 text-slate-700",
+];
 const names = [
   "Bolu Pisang",
   "Paket Duo",
@@ -118,10 +129,12 @@ export default function Home() {
             {categories.slice(0, 7).map((Icon, i) => (
               <button
                 key={i}
-                className={`line max-md:rounded-full max-md:bg-teal-50 max-md:px-3 max-md:py-2 ${i === 6 ? "text-orange-700" : "hover:text-primary"}`}
+                className={`line max-md:rounded-full max-md:bg-slate-50 max-md:px-3 max-md:py-2 ${i === 6 ? "text-orange-700" : "hover:text-primary"}`}
                 onClick={() => filter(products[i]?.name || "")}
               >
-                <Icon className={i === 6 ? "" : "text-primary md:hidden"} />
+                <Icon
+                  className={`rounded-full ${tones[i]} ${i === 6 ? "" : "md:hidden"}`}
+                />
                 {names[i]}
               </button>
             ))}
@@ -137,11 +150,22 @@ export default function Home() {
       </section>
       <main className="wrap space-y-8 pt-4 md:pt-6">
         <section className="grid gap-6 lg:grid-cols-10">
-          <div className="relative flex min-h-72 flex-col justify-between overflow-hidden rounded-xl bg-linear-to-r from-[#005c55] via-[#0f766e] to-[#005c52] p-6 text-white shadow-sm md:min-h-[352px] md:p-8 lg:col-span-7">
-            <div key={slug} className="banner max-w-xl space-y-4">
+          <div className="promo relative isolate flex min-h-72 flex-col justify-between overflow-hidden rounded-xl bg-linear-to-r from-[#005c55] via-[#0f766e] to-[#005c52] p-6 text-white shadow-sm md:min-h-[352px] md:p-8 lg:col-span-7">
+            <div className="pack" aria-hidden="true">
+              <Sparkle className="absolute -left-6 top-10 fill-amber-200 text-amber-200" />
+              <Image
+                src="/images/bolu.webp"
+                width={480}
+                height={595}
+                alt=""
+                className="rotate-[9deg] drop-shadow-2xl"
+              />
+              <Sparkle className="absolute -right-2 bottom-8 fill-white" />
+            </div>
+            <div key={slug} className="banner space-y-4">
               <div className="line flex-wrap text-xs font-bold">
                 <span className="line rounded-full bg-orange-100 px-3 py-1 text-orange-900">
-                  <Zap />
+                  <Zap className="fill-orange-500 stroke-orange-700" />
                   PEKAN PROMO
                 </span>
                 <span className="hidden rounded-full bg-white/15 px-3 py-1 md:inline">
@@ -178,7 +202,8 @@ export default function Home() {
                   <button
                     key={t}
                     aria-label={t}
-                    className={`h-2 rounded-full ${i === slide ? "w-7 bg-white" : "w-2 bg-white/40"}`}
+                    aria-pressed={slide === i}
+                    className={`relative h-2 rounded-full before:absolute before:-inset-2 ${i === slide ? "w-7 bg-white" : "w-2 bg-white/40"}`}
                     onClick={() => setSlide(i)}
                   />
                 ))}
@@ -198,10 +223,10 @@ export default function Home() {
             </div>
           </div>
           <div className="hidden gap-3 lg:col-span-3 lg:grid">
-            {[Ticket, GraduationCap].map((Icon, i) => (
+            {[Ticket, PackageOpen].map((Icon, i) => (
               <div
                 key={i}
-                className="flex flex-col justify-between rounded-xl bg-white p-4 shadow-sm"
+                className={`flex flex-col justify-between rounded-xl bg-linear-to-bl via-white via-40% to-white p-4 shadow-sm ${i ? "from-teal-50" : "from-orange-50"}`}
               >
                 <div className="row">
                   <div>
@@ -226,9 +251,19 @@ export default function Home() {
                     : "Khusus transaksi Official Store hari ini."}
                 </p>
                 <div className="row text-xs font-bold text-primary">
-                  <span>{i ? "Mulai Rp 200.000" : "KODE: HEMAT10"}</span>
+                  <span
+                    className={
+                      i
+                        ? ""
+                        : "rounded-md border border-dashed border-orange-300 bg-orange-50 px-2 py-1 tracking-wide text-orange-900"
+                    }
+                  >
+                    {i ? "Mulai Rp 200.000" : "KODE: HEMAT10"}
+                  </span>
                   {i ? (
-                    <Link href="/product/promo">Pelajari</Link>
+                    <Link className="line" href="/product/promo">
+                      Pelajari <ArrowRight />
+                    </Link>
                   ) : (
                     <button
                       onClick={() => setCoupon(true)}
@@ -258,14 +293,14 @@ export default function Home() {
           <div className="grid grid-cols-8 gap-3">
             {categories.map((Icon, i) => (
               <button
-                className="relative grid h-[120px] place-content-center justify-items-center gap-3 rounded-xl bg-white px-1 text-xs font-bold shadow-sm hover:shadow-md"
+                className="group relative grid h-[120px] place-content-center justify-items-center gap-3 rounded-xl bg-white px-1 text-xs font-bold shadow-sm hover:shadow-md"
                 key={i}
                 onClick={() => filter(products[i]?.name || "")}
               >
                 <span
-                  className={`rounded-full p-3 ${i % 2 ? "bg-orange-50 text-orange-800" : "bg-teal-50 text-primary"}`}
+                  className={`rounded-full p-3 motion-safe:transition-transform group-hover:-translate-y-1 ${tones[i]}`}
                 >
-                  <Icon className="size-6!" />
+                  <Icon className="size-6! fill-current/15" />
                 </span>
                 {names[i]}
               </button>
@@ -278,7 +313,7 @@ export default function Home() {
         >
           <div className="row mb-4">
             <h2 className="line heading text-orange-700">
-              <Flame /> FLASH SALE{" "}
+              <Flame className="fill-orange-400 stroke-orange-700" /> FLASH SALE{" "}
               <span className="hidden text-xs text-slate-600 md:inline">
                 Berakhir dalam:
               </span>
@@ -296,7 +331,7 @@ export default function Home() {
               <Link
                 href={`/product/${p.image}`}
                 key={p.image}
-                className="relative w-40 shrink-0 overflow-hidden rounded-xl bg-white shadow-xs md:w-auto md:flex-1"
+                className="sale-item relative w-40 shrink-0 overflow-hidden rounded-xl bg-white shadow-xs md:w-auto md:flex-1"
               >
                 <Image
                   src={`/images/${p.image}.webp`}
@@ -305,7 +340,7 @@ export default function Home() {
                   alt={p.name}
                   className="w-full"
                 />
-                <span className="absolute top-2 left-2 rounded-md bg-orange-700 px-2 py-1 text-xs font-bold text-white">
+                <span className="absolute top-2 left-2 rounded-md bg-orange-700 px-2 py-1 shadow-sm text-xs font-bold text-white">
                   -20%
                 </span>
                 <div className="p-3">
@@ -317,7 +352,7 @@ export default function Home() {
                     {rupiah(p.price * 1.25)}
                   </s>
                   <progress
-                    className="mt-2 block h-2 w-full accent-orange-600"
+                    className="mt-2 mb-1 block h-1.5 w-full"
                     value={78 - i * 6}
                     max={100}
                   />

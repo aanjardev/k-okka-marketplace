@@ -206,3 +206,107 @@ html {
     @apply grid gap-6 py-6 lg:grid-cols-[minmax(0,2fr)_minmax(320px,1fr)];
   }
 }
+
+@layer components {
+  .promo {
+    background:
+      radial-gradient(circle at 84% 43%, #20a486, transparent 33%),
+      linear-gradient(115deg, #004e49, #08766d 65%, #005c52);
+    container-type: inline-size;
+  }
+  .promo::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    background: repeating-radial-gradient(
+      circle at 86% 44%,
+      transparent 0 32px,
+      #ffffff1a 33px,
+      transparent 34px
+    );
+    mask-image: linear-gradient(to left, black, transparent 64%);
+  }
+  .pack {
+    display: none;
+  }
+  .banner {
+    max-width: 36rem;
+  }
+  @container (width >= 620px) {
+    .pack {
+      display: block;
+      position: absolute;
+      z-index: -1;
+      right: 6%;
+      top: 46%;
+      translate: 0 -50%;
+      width: min(23%, 210px);
+    }
+    .banner {
+      max-width: min(68%, 36rem);
+    }
+  }
+  .store nav [aria-current="page"] {
+    color: var(--primary);
+    font-weight: 800;
+    position: relative;
+  }
+  .store nav [aria-current="page"]::after {
+    content: "";
+    position: absolute;
+    inset: auto 12% -7px;
+    height: 3px;
+    border-radius: 4px;
+    background: #0d9488;
+  }
+  .store header :is(a, button):hover,
+  .store nav button:hover {
+    color: var(--primary);
+  }
+  .store .sale-item:hover {
+    text-decoration: none;
+    color: var(--primary);
+  }
+  .sale-item progress {
+    appearance: none;
+    background: #ffedd5;
+    border-radius: 1rem;
+    overflow: hidden;
+  }
+  .sale-item progress::-webkit-progress-bar {
+    background: transparent;
+  }
+  .sale-item progress::-webkit-progress-value {
+    background: linear-gradient(90deg, #f97316, #dc4420);
+    border-radius: 1rem;
+  }
+  .sale-item progress::-moz-progress-bar {
+    background: #ea580c;
+  }
+  .panel,
+  .sale-item,
+  .store article {
+    outline: 1px solid #102a3009;
+  }
+  .store svg,
+  aside svg {
+    stroke-width: 1.8;
+  }
+  .store :is(.action, .outline-btn):hover {
+    text-decoration: none;
+  }
+  :is(button, a, select):focus-visible {
+    outline: 3px solid #0d9488;
+    outline-offset: 3px;
+    box-shadow: 0 0 0 3px white;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .sale-item img {
+      transition: transform 0.3s ease-out;
+    }
+    .sale-item:hover img {
+      transform: scale(1.035);
+    }
+  }
+}
