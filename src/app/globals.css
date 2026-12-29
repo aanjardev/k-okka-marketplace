@@ -7,7 +7,7 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-sans);
+  --font-sans: "Plus Jakarta Sans Variable", sans-serif;
   --font-mono: var(--font-geist-mono);
   --font-heading: var(--font-sans);
   --color-sidebar-ring: var(--sidebar-ring);
@@ -127,4 +127,17 @@
   html {
     @apply font-sans;
   }
+}
+:root {
+  --primary: #0f766e;
+  --primary-foreground: white;
+  --foreground: #152c32;
+  --background: #f8fafc;
+}
+button, select { cursor: pointer; }
+html { scroll-padding-top: 9rem; }
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+  .banner { animation: reveal .45s ease-out; }
+  @keyframes reveal { from { opacity: .4; transform: translateX(8px); } }
 }
