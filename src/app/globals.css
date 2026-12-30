@@ -237,7 +237,7 @@ html {
   .banner h1 {
     letter-spacing: -0.02em;
   }
-  .store nav [aria-current="page"] {
+  .store nav :not(.chip)[aria-current="page"] {
     color: var(--primary);
     font-weight: 700;
   }
@@ -360,6 +360,34 @@ html {
     }
     .panel {
       box-shadow: none;
+    }
+  }
+}
+@layer components {
+  .form-stack {
+    @apply grid gap-4 text-sm;
+  }
+  .form-stack label {
+    @apply grid min-w-0 gap-2 font-semibold;
+  }
+  .form-stack .field {
+    @apply w-full font-normal;
+  }
+  .chip[aria-current="page"] {
+    @apply bg-primary text-white;
+  }
+  .notice {
+    @apply rounded-xl bg-mint/30 px-4 py-3 text-sm font-semibold text-primary;
+  }
+  .desk {
+    @apply mx-auto w-full max-w-6xl space-y-5 px-4 py-7 sm:px-6;
+  }
+  @media print {
+    header,
+    footer,
+    nav,
+    .no-print {
+      display: none !important;
     }
   }
 }

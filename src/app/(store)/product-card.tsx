@@ -55,9 +55,10 @@ export function FlashCard({ p, percent }: { p: Product; percent: number }) {
 }
 
 export function ProductCard({ p }: { p: Product }) {
-  const { change, cart } = useShop();
+  const { change, cart, stock } = useShop();
   const [added, setAdded] = useState(false);
-  const full = cart[p.image] >= 99;
+  const max = stock[p.image] ?? 99;
+  const full = (cart[p.image] || 0) >= max;
   const badge = p.label.startsWith("Diskon")
     ? "bg-promo text-white"
     : p.label.startsWith("Cashback")
@@ -87,7 +88,10 @@ export function ProductCard({ p }: { p: Product }) {
             </span>
           </div>
         </div>
-        <h3>{p.name}</h3>
+        <h3>
+          {p.name}
+          {stock[p.image] === 0 ? " · Habis" : ""}
+        </h3>
         <div className="mt-1 flex flex-wrap items-center gap-2 md:mt-2">
           <b className="text-base leading-5 text-primary md:text-foreground">
             {rupiah(p.price)}
@@ -128,7 +132,13 @@ export function ProductCard({ p }: { p: Product }) {
             </>
           )}
           <span aria-live="polite" className="hidden md:inline">
-            {full ? "Maksimum 99" : added ? "Ditambahkan" : "+ Keranjang"}
+            {full
+              ? max
+                ? "Batas stok"
+                : "Habis"
+              : added
+                ? "Ditambahkan"
+                : "+ Keranjang"}
           </span>
         </button>
       </div>

@@ -30,3 +30,34 @@ for (const path of links) {
   assert.ok((await page.text()).includes("Harga Grosir"), path);
 }
 console.log("7 halaman dan 10 detail produk lulus pemeriksaan.");
+
+// Check every page entry, including one concrete path for each dynamic route.
+const { readdir } = await import("node:fs/promises");
+const routes = (await readdir("src/app", { recursive: true }))
+  .filter((name) => name.endsWith("page.tsx"))
+  .map((name) => {
+    const path =
+      "/" +
+      name
+        .replace(/\/?page\.tsx$/, "")
+        .replace("(store)/", "")
+        .replace("(store)", "");
+    return path
+      .replace("[id]", path.includes("/products/") ? "original" : "KO-1024")
+      .replace(
+        "[slug]",
+        path.includes("/categories/")
+          ? "paket-duo"
+          : path.includes("/store/")
+            ? "k-okka-official"
+            : "original",
+      );
+  });
+for (const path of routes) {
+  const response = await fetch("http://localhost:3000" + path);
+  assert.equal(response.status, 200, path);
+  const html = await response.text();
+  assert.ok(!html.includes("NEXT_HTTP_ERROR_FALLBACK;404"), path);
+  assert.ok(!html.includes("Halaman gagal dimuat"), path);
+}
+console.log(routes.length + " rute halaman merespons dengan sukses.");

@@ -1,4 +1,6 @@
 "use client";
+import { useHistory } from "./history";
+import { useDemo } from "@/lib/demo";
 import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -61,10 +63,13 @@ export default function Purchase({ checkout = false }: { checkout?: boolean }) {
     setCoupon,
     show,
     address,
-    setOrder,
+    stock,
+    signed,
+    profile,
+
     setCart,
   } = useShop();
-  const [notes, setNotes] = useState<Record<string, string>>({});
+  const [notes, setNotes] = useDemo<Record<string, string>>("notes", {});
   const methods = [
     ["Instant / QRIS", "QRIS"],
     ["Virtual Account Bank", "BCA Virtual Account", "Mandiri Virtual Account"],
@@ -72,11 +77,13 @@ export default function Purchase({ checkout = false }: { checkout?: boolean }) {
     ["Saldo Toko", "Saldo Toko"],
     ["COD", "Bayar di Tempat"],
   ];
-  const [method, setMethod] = useState(0);
-  const [shipping, setShipping] = useState("Reguler");
-  const [payment, setPayment] = useState("QRIS");
+  const [method, setMethod] = useDemo("method", 0);
+  const [shipping, setShipping] = useDemo("delivery", "Reguler");
+  const [payment, setPayment] = useDemo("methodName", "QRIS");
   const [error, setError] = useState("");
   const [excluded, setExcluded] = useState<string[]>([]);
+  const [, setNext] = useDemo("continue", "/account");
+  const { place } = useHistory();
   const router = useRouter();
   const lines = products.filter(
     (p) => cart[p.image] && (!checkout || selected.includes(p.image)),
@@ -99,20 +106,29 @@ export default function Purchase({ checkout = false }: { checkout?: boolean }) {
     payment,
     discount: coupon ? subtotal / 10 : 0,
   };
+  const invalid = lines.some((p) => items[p.image] > (stock[p.image] ?? 99));
   function proceed() {
     if (!checkout) {
       setSelected(Object.keys(items));
       router.push("/checkout");
       return;
     }
-    setOrder(order);
+    if (!signed) {
+      setNext("/checkout");
+      router.push("/login");
+      return;
+    }
+    const id = place(order, profile.name);
+    setNotes({});
     setCart(
       Object.fromEntries(
         Object.entries(cart).filter(([id]) => !selected.includes(id)),
       ),
     );
     setCoupon(false);
-    router.push("/orders/KO-1024");
+    router.push(
+      (payment === "Bayar di Tempat" ? "/orders/" : "/payment/") + id,
+    );
   }
   return (
     <main className="wrap py-6">
@@ -138,7 +154,9 @@ export default function Purchase({ checkout = false }: { checkout?: boolean }) {
                   <MapPin />
                   Alamat Pengiriman
                 </h2>
-                <b>Alex W. · 0812 **** 1024</b>
+                <b>
+                  {profile.name} · {profile.phone}
+                </b>
                 <p className="mt-2">{address}</p>
                 <button
                   className="outline-btn"
@@ -164,7 +182,7 @@ export default function Purchase({ checkout = false }: { checkout?: boolean }) {
                 <div className="line flex-wrap text-xs">
                   <button
                     className="line text-destructive"
-                    disabled={!subtotal}
+                    disabled={!subtotal || invalid}
                     onClick={() =>
                       setCart(
                         Object.fromEntries(
@@ -177,7 +195,7 @@ export default function Purchase({ checkout = false }: { checkout?: boolean }) {
                   </button>
                   <button
                     className="line text-primary"
-                    disabled={!subtotal}
+                    disabled={!subtotal || invalid}
                     onClick={() => {
                       setFavorites([
                         ...new Set([...favorites, ...Object.keys(items)]),
@@ -283,7 +301,10 @@ export default function Purchase({ checkout = false }: { checkout?: boolean }) {
                               </button>
                               <button
                                 aria-label="Hapus"
-                                onClick={() => change(p.image, -99)}
+                                onClick={() => {
+                                  if (confirm("Hapus produk dari keranjang?"))
+                                    change(p.image, -99);
+                                }}
                               >
                                 <Trash2 />
                               </button>
@@ -297,7 +318,9 @@ export default function Purchase({ checkout = false }: { checkout?: boolean }) {
                               {cart[p.image]}
                               <button
                                 className="field"
-                                disabled={cart[p.image] >= 99}
+                                disabled={
+                                  cart[p.image] >= (stock[p.image] ?? 99)
+                                }
                                 onClick={() => change(p.image, 1)}
                               >
                                 +
@@ -458,12 +481,21 @@ export default function Purchase({ checkout = false }: { checkout?: boolean }) {
             )}
             {!coupon && error && <p role="alert">{error}</p>}
             <Summary order={order} />
+            {invalid && (
+              <p role="alert" className="text-destructive">
+                Stok tidak cukup. Perbarui keranjang.
+              </p>
+            )}
             <button
               className="action w-full"
-              disabled={!subtotal}
+              disabled={!subtotal || invalid}
               onClick={proceed}
             >
-              {checkout ? "Buat Pesanan Demo" : "Lanjut Checkout"}
+              {checkout
+                ? signed
+                  ? "Buat Pesanan Demo"
+                  : "Masuk untuk memesan"
+                : "Lanjut Checkout"}
             </button>
             <p className="muted">
               <Lock className="size-4" /> Simulasi tanpa pembayaran nyata.

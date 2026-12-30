@@ -23,10 +23,10 @@ export default function Detail({ p }: { p: (typeof products)[number] }) {
   const [qty, setQty] = useState(1);
   const zoom = useRef<HTMLDialogElement>(null);
   const [copied, setCopied] = useState("");
-  const { setChatProduct, change, cart, favorite, favorites, filter } =
+  const { setChatProduct, change, stock, cart, favorite, favorites, filter } =
     useShop();
   const [added, setAdded] = useState(false);
-  const available = 99 - (cart[p.image] || 0);
+  const available = (stock[p.image] ?? 99) - (cart[p.image] || 0);
   return (
     <main className="wrap space-y-6 py-6">
       <div className="row muted">
@@ -236,7 +236,7 @@ export default function Detail({ p }: { p: (typeof products)[number] }) {
               }}
             >
               <ShoppingCart />
-              Tambah ke Keranjang
+              {stock[p.image] === 0 ? "Stok habis" : "Tambah ke Keranjang"}
             </button>
             <Link href="/cart" className="action flex-1">
               Lihat Keranjang
@@ -244,7 +244,7 @@ export default function Detail({ p }: { p: (typeof products)[number] }) {
           </div>
           <p role="status">
             {qty > available
-              ? "Batas keranjang 99 per produk."
+              ? "Stok tidak mencukupi."
               : added
                 ? "Produk ditambahkan ke keranjang."
                 : ""}

@@ -25,7 +25,8 @@ import {
   Verified,
   MessagesSquare,
 } from "@/components/icons";
-import { products, merchants } from "@/lib/catalog";
+import { useRouter } from "next/navigation";
+import { products, merchants, slugify } from "@/lib/catalog";
 import { Address, useShop } from "./shop";
 function Timer() {
   const [seconds, setSeconds] = useState(9900);
@@ -93,7 +94,7 @@ const slides = [
   ],
 ];
 export default function Home() {
-  const { filter, query, show, setCoupon, coupon } = useShop();
+  const { filter, show, setCoupon, coupon } = useShop();
   const [slide, setSlide] = useState(0);
   const [sort, setSort] = useState("Untuk Anda");
   const [title, desc, slug] = slides[slide];
@@ -106,19 +107,12 @@ export default function Home() {
     "Paket Keluarga",
     "Grosir",
   ];
-  const list = products
-    .filter(
-      (p) =>
-        query === p.store.name ||
-        p.name.toLowerCase().includes(query.toLowerCase().trim()),
-    )
-    .filter((p) => {
-      if (query) return true;
-      if (sort === "Official Store") return p.store.official;
-      if (sort === "Paket Keluarga") return p.units >= 4 && p.units < 10;
-      if (sort === "Grosir") return p.units >= 10;
-      return true;
-    });
+  const list = products.filter((p) => {
+    if (sort === "Official Store") return p.store.official;
+    if (sort === "Paket Keluarga") return p.units >= 4 && p.units < 10;
+    if (sort === "Grosir") return p.units >= 10;
+    return true;
+  });
   if (sort === "Paling Laris") list.sort((a, b) => b.sold - a.sold);
   if (sort === "Diskon Terbesar")
     list.sort(
@@ -126,9 +120,15 @@ export default function Home() {
         Number(b.label.startsWith("Diskon")) -
         Number(a.label.startsWith("Diskon")),
     );
+  const router = useRouter();
   function category(i: number) {
-    if (i === 6) document.getElementById("sale")?.scrollIntoView();
-    else filter(i === 7 ? "" : products[i].name);
+    router.push(
+      i === 6
+        ? "/promos"
+        : i === 7
+          ? "/categories"
+          : "/categories/" + slugify(names[i]),
+    );
   }
   return (
     <>
@@ -335,7 +335,7 @@ export default function Home() {
             </h2>
             <button
               className="line text-xs font-bold text-white md:text-promo"
-              onClick={() => filter("")}
+              onClick={() => router.push("/flash-sale")}
             >
               Lihat Semua<span className="hidden md:inline">Promo Kilat</span>{" "}
               <ArrowRight />
@@ -364,8 +364,7 @@ export default function Home() {
             <button
               className="line text-xs font-semibold text-primary"
               onClick={() => {
-                setSort("Official Store");
-                filter("");
+                router.push("/stores");
               }}
             >
               Lihat Semua Brand Resmi <ChevronRight />
@@ -406,40 +405,26 @@ export default function Home() {
         <section id="catalog" className="space-y-3 md:space-y-4">
           <div className="row">
             <div>
-              <h2 className="heading md:text-2xl">
-                {query ? "Hasil pencarian" : "Rekomendasi Untuk Anda"}
-              </h2>
+              <h2 className="heading md:text-2xl">Rekomendasi Untuk Anda</h2>
               <p className="muted hidden md:block">
                 Pilihan bolu pisang dan paket favorit pembeli
               </p>
             </div>
-            {query ? (
-              <button
-                className="text-primary"
-                onClick={() => {
-                  setSort("Untuk Anda");
-                  filter("");
-                }}
-              >
-                Hapus filter “{query}” ×
-              </button>
-            ) : (
-              <div className="rail max-w-full gap-2">
-                {tabs.map((s, i) => (
-                  <button
-                    key={s}
-                    aria-pressed={s === sort}
-                    className={`chip ${i > 3 ? "hidden md:flex" : ""}`}
-                    onClick={() => {
-                      setSort(s);
-                      setExpanded(false);
-                    }}
-                  >
-                    {s}
-                  </button>
-                ))}
-              </div>
-            )}
+            <div className="rail max-w-full gap-2">
+              {tabs.map((s, i) => (
+                <button
+                  key={s}
+                  aria-pressed={s === sort}
+                  className={`chip ${i > 3 ? "hidden md:flex" : ""}`}
+                  onClick={() => {
+                    setSort(s);
+                    setExpanded(false);
+                  }}
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
           </div>
           {!list.length && <p>Produk tidak ditemukan.</p>}
           <div className="product-grid">

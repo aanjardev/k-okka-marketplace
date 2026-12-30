@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import Image from "next/image";
-import { useShop } from "../../shop";
+import { useHistory, type Receipt } from "../../history";
 import { Summary } from "../../purchase";
 import { products, rupiah } from "@/lib/catalog";
 import {
@@ -14,36 +14,47 @@ import {
   Wallet,
   Printer,
 } from "@/components/icons";
-export default function Tracking() {
-  const { order, address } = useShop();
-  const data = order ?? {
-    items: { original: 1, cokelat: 1 },
-    address,
-    payment: "QRIS",
-    shipping: "Reguler",
-    fee: 12000,
-    discount: 0,
-  };
-  const [received, setReceived] = useState(false);
+export default function Tracking({ data }: { data: Receipt }) {
+  const { status, received, id } = data;
+  const { update } = useHistory();
+  const resi = "DEMO" + id.slice(3);
   const [message, setMessage] = useState("");
-  const stage = received ? 4 : 3;
+  if (status !== "paid")
+    return (
+      <main className="desk">
+        <Link className="action" href={"/payment/" + id + ""}>
+          Lanjutkan pembayaran
+        </Link>
+      </main>
+    );
+  const canceled = data.fulfillment === "Dibatalkan / Retur";
+  const stage = received
+    ? 4
+    : data.fulfillment === "Perlu Diproses"
+      ? 1
+      : canceled
+        ? 0
+        : 3;
   return (
     <main className="wrap py-6">
       <div className="row">
         <h1 className="heading">Detail Pesanan</h1>
-        <button className="outline-btn ml-auto" onClick={() => window.print()}>
+        <Link
+          className="outline-btn ml-auto"
+          href={"/orders/" + id + "/invoice"}
+        >
           <Printer />
           Cetak Invoice
-        </button>
+        </Link>
         <Link className="action" href="/chat">
           Hubungi Penjual
         </Link>
       </div>
       <div className="panel mt-5 space-y-6">
         <div className="row">
-          <b>#KO-1024 · Simulasi</b>
+          <b>#{id} · Simulasi</b>
           <span className="rounded-full bg-mint/30 px-4 py-2 font-bold text-primary">
-            {received ? "Selesai" : "Dalam Pengiriman"}
+            {received ? "Selesai" : (data.fulfillment ?? "Dalam Pengiriman")}
           </span>
         </div>
         <h2 className="line font-bold">
@@ -59,27 +70,39 @@ export default function Tracking() {
               <Icon
                 className={`size-9! rounded-full p-2 ${i === stage && !received ? "bg-secondary text-white" : i <= stage ? "bg-brand text-white" : "bg-surface-mid"}`}
               />
-              {["Dibayar", "Diproses", "Dikemas", "Dikirim", "Diterima"][i]}
+              {
+                [
+                  data.payment === "Bayar di Tempat" ? "COD" : "Dibayar",
+                  "Diproses",
+                  "Dikemas",
+                  "Dikirim",
+                  "Diterima",
+                ][i]
+              }
             </div>
           ))}
         </div>
-        <div className="row rounded-xl bg-surface-low p-4">
-          <span>{data.shipping} · Resi DEMO1024</span>
-          <button
-            className="line text-primary"
-            onClick={async () => {
-              try {
-                await navigator.clipboard.writeText("DEMO1024");
-                setMessage("Nomor resi disalin");
-              } catch {
-                setMessage("Salin manual: DEMO1024");
-              }
-            }}
-          >
-            <Clipboard />
-            {message || "Salin resi"}
-          </button>
-        </div>
+        {stage >= 3 && (
+          <div className="row rounded-xl bg-surface-low p-4">
+            <span>
+              {data.shipping} · Resi {resi}
+            </span>
+            <button
+              className="line text-primary"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(resi);
+                  setMessage("Nomor resi disalin");
+                } catch {
+                  setMessage("Salin manual: " + resi);
+                }
+              }}
+            >
+              <Clipboard />
+              {message || "Salin resi"}
+            </button>
+          </div>
+        )}
       </div>
       <div className="steps">
         <div className="space-y-5">
@@ -108,7 +131,9 @@ export default function Tracking() {
           <section className="panel">
             <h2 className="heading mb-5">Status Riwayat Pelacakan</h2>
             {[
-              "Pembayaran dikonfirmasi",
+              data.payment === "Bayar di Tempat"
+                ? "Pesanan COD dibuat"
+                : "Pembayaran dikonfirmasi",
               "Pesanan masuk ke penjual",
               "Pesanan dikemas penjual",
               "Paket dibawa kurir ke alamat penerima",
@@ -143,13 +168,36 @@ export default function Tracking() {
             <p>{data.payment} · Simulasi</p>
             <Summary order={data} />
             <button
-              disabled={received}
+              disabled={received || stage < 3}
               className="action w-full"
-              onClick={() => setReceived(true)}
+              onClick={() => update(id, { received: true })}
             >
-              {received ? "Pesanan selesai" : "Pesanan Diterima"}
+              {received
+                ? "Pesanan selesai"
+                : stage < 3
+                  ? data.fulfillment
+                  : "Pesanan Diterima"}
             </button>
-            <Link className="outline-btn w-full" href="/chat">
+            {received && (
+              <>
+                <Link
+                  className="action w-full"
+                  href={"/orders/" + id + "/review"}
+                >
+                  Tulis ulasan
+                </Link>
+                <Link
+                  className="outline-btn w-full"
+                  href={"/orders/" + id + "/return"}
+                >
+                  Ajukan retur
+                </Link>
+              </>
+            )}
+            <Link
+              className="outline-btn w-full"
+              href={"/orders/" + id + "/complaint"}
+            >
               Ajukan Komplain
             </Link>
           </section>

@@ -18,7 +18,8 @@ import {
   X,
   ChevronDown,
 } from "@/components/icons";
-import { products } from "@/lib/catalog";
+import { useDemo, useProfile, useInventory } from "@/lib/demo";
+import { products, merchants, slugify } from "@/lib/catalog";
 
 export type Basket = Record<string, number>;
 export type Order = {
@@ -30,46 +31,78 @@ export type Order = {
   shipping: string;
   notes?: Record<string, string>;
 };
-const addresses = [
+const initialAddresses = [
   "Rumah - Jl. Kebon Jeruk No. 14, Jakarta Barat",
   "Kantor - Jl. Sudirman No. 12, Jakarta Selatan",
 ];
 function useShopState() {
-  const [cart, setCart] = useState<Basket>({
+  const [addresses, setAddresses] = useDemo("addresses", initialAddresses);
+  const [profile, setProfile] = useProfile();
+  const [signed, setSigned] = useDemo("signed", false);
+  const [read, setRead] = useDemo("read", false);
+  const [stock] = useInventory();
+
+  const [cart, setCart] = useDemo<Basket>("cart", {
     original: 1,
     cokelat: 1,
     pisang: 1,
   });
-  const [selected, setSelected] = useState(products.map((p) => p.image));
+  const [selected, setSelected] = useDemo(
+    "selected",
+    products.map((p) => p.image),
+  );
   const [chatProduct, setChatProduct] = useState<string>();
-  const [favorites, setFavorites] = useState<string[]>([]);
+  const [favorites, setFavorites] = useDemo<string[]>("favorites", []);
   function favorite(id: string) {
     setFavorites((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
     );
   }
   const [query, setQuery] = useState("");
-  const [address, setAddress] = useState(addresses[0]);
-  const [coupon, setCoupon] = useState(false);
-  const [order, setOrder] = useState<Order>();
+  const [address, setAddress] = useDemo("address", addresses[0]);
+  const [coupon, setCoupon] = useDemo("coupon", false);
   const [panel, setPanel] = useState("");
   const modal = useRef<HTMLDialogElement>(null);
   const router = useRouter();
   function show(title: string) {
+    const to: Record<string, string> = {
+      Kategori: "/categories",
+      Notifikasi: "/notifications",
+      Wishlist: "/wishlist",
+      Akun: "/account",
+    };
+    if (to[title]) return router.push(to[title]);
     setPanel(title);
     modal.current?.showModal();
   }
   function change(id: string, n: number) {
     setCart((old) => ({
       ...old,
-      [id]: Math.max(0, Math.min(99, (old[id] || 0) + n)),
+      [id]: Math.max(0, Math.min(stock[id] ?? 99, (old[id] || 0) + n)),
     }));
   }
   function filter(value: string) {
-    setQuery(value);
-    router.push("/#catalog");
+    const store = merchants.find((m) => m.name === value);
+    setQuery(store ? "" : value);
+    router.push(
+      store
+        ? "/store/" + slugify(value)
+        : value
+          ? "/search?q=" + encodeURIComponent(value)
+          : "/products",
+    );
   }
   return {
+    login: () => router.push("/login"),
+    stock,
+    read,
+    setRead,
+    addresses,
+    setAddresses,
+    profile,
+    setProfile,
+    signed,
+    setSigned,
     chatProduct,
     setChatProduct,
     favorites,
@@ -87,8 +120,6 @@ function useShopState() {
     setAddress,
     coupon,
     setCoupon,
-    order,
-    setOrder,
     panel,
     show,
     modal,
@@ -122,6 +153,17 @@ export default function Store({ children }: { children: React.ReactNode }) {
   const count = Object.values(cart).reduce((a, b) => a + b, 0);
   const account = () => show("Akun");
   const alerts = () => show("Notifikasi");
+  if (
+    [
+      "/login",
+      "/register",
+      "/verify",
+      "/forgot-password",
+      "/reset-password",
+      "/session-expired",
+    ].includes(path)
+  )
+    return <Shop.Provider value={shop}>{children}</Shop.Provider>;
   return (
     <Shop.Provider value={shop}>
       <div className="store pb-16 md:pb-0">
@@ -160,9 +202,9 @@ export default function Store({ children }: { children: React.ReactNode }) {
                 </div>
                 <button
                   className="line hidden text-xs md:flex"
-                  onClick={account}
+                  onClick={() => (shop.signed ? account() : shop.login())}
                 >
-                  Alex W. <User />
+                  {shop.signed ? shop.profile.name : "Masuk"} <User />
                 </button>
               </>
             ) : (
@@ -176,7 +218,7 @@ export default function Store({ children }: { children: React.ReactNode }) {
                     Discover
                   </Link>
                   <button onClick={() => filter("")}>Catalog</button>
-                  <Link href="/#sale">Flash Deals</Link>
+                  <Link href="/flash-sale">Flash Deals</Link>
                   <Link
                     href="/chat"
                     aria-current={path === "/chat" ? "page" : undefined}
@@ -209,7 +251,7 @@ export default function Store({ children }: { children: React.ReactNode }) {
                 <Link
                   className="relative hidden md:block after:absolute after:-top-1 after:-right-1 after:size-2 after:rounded-full after:bg-promo"
                   aria-label="Lacak pesanan"
-                  href="/orders/KO-1024"
+                  href="/orders"
                 >
                   <Truck />
                 </Link>
@@ -217,7 +259,11 @@ export default function Store({ children }: { children: React.ReactNode }) {
                   <MessagesSquare />
                 </Link>
                 <button
-                  className="relative after:absolute after:-top-1 after:-right-1 after:size-2 after:rounded-full after:bg-destructive"
+                  className={
+                    shop.read
+                      ? "relative"
+                      : "relative after:absolute after:-top-1 after:-right-1 after:size-2 after:rounded-full after:bg-destructive"
+                  }
                   aria-label="Notifikasi"
                   onClick={alerts}
                 >
@@ -245,14 +291,16 @@ export default function Store({ children }: { children: React.ReactNode }) {
                   />
                 </button>
                 <button
-                  onClick={account}
+                  onClick={() => (shop.signed ? account() : shop.login())}
                   className="line ml-1 md:border-l md:pl-4"
                   aria-label="Akun"
                 >
                   <span className="rounded-full bg-mint/30 p-1.5 text-primary ring-1 ring-mint">
                     <User />
                   </span>
-                  <b className="hidden lg:block">Alex W.</b>
+                  <b className="hidden max-w-28 truncate lg:block">
+                    {shop.signed ? shop.profile.name : "Masuk"}
+                  </b>
                   <ChevronDown className="hidden lg:block" />
                 </button>
               </>
@@ -284,10 +332,19 @@ export default function Store({ children }: { children: React.ReactNode }) {
               </div>
               <div className="space-y-3">
                 <b>CUSTOMER CARE</b>
+                <Link className="block" href="/account">
+                  Akun Saya
+                </Link>
+                <Link className="block" href="/help">
+                  Pusat Bantuan
+                </Link>
+                <Link className="block" href="/contact">
+                  Hubungi Kami
+                </Link>
                 <Link className="block" href="/chat">
                   Help Center & Chat
                 </Link>
-                <Link className="block" href="/orders/KO-1024">
+                <Link className="block" href="/orders">
                   Track Package
                 </Link>
                 <Link className="block" href="/cart">
@@ -296,10 +353,16 @@ export default function Store({ children }: { children: React.ReactNode }) {
               </div>
               <div className="space-y-3">
                 <b>SHOP & DISCOVER</b>
-                <button className="block" onClick={() => filter("")}>
+                <Link className="block" href="/promos">
+                  Promo & Voucher
+                </Link>
+                <Link className="block" href="/wishlist">
+                  Wishlist
+                </Link>
+                <button className="block" onClick={() => show("Kategori")}>
                   All Categories
                 </button>
-                <Link className="block" href="/#sale">
+                <Link className="block" href="/flash-sale">
                   Flash Deals
                 </Link>
                 <Link href="/#catalog" className="block">
@@ -308,8 +371,14 @@ export default function Store({ children }: { children: React.ReactNode }) {
               </div>
               <div className="space-y-3">
                 <b>MERCHANT TOOLS</b>
-                <Link className="block" href="/admin">
-                  Merchant Dashboard
+                <Link className="block" href="/seller/register">
+                  Buka Toko
+                </Link>
+                <Link className="block" href="/admin/login">
+                  Masuk Admin
+                </Link>
+                <Link className="block" href="/seller">
+                  Seller Center
                 </Link>
                 <Link href="/chat" className="block">
                   Merchant Support
@@ -317,7 +386,20 @@ export default function Store({ children }: { children: React.ReactNode }) {
               </div>
             </div>
             <div className="wrap mt-8 border-t pt-5 text-xs text-subtle">
-              K-OkkA Marketplace · Jakarta, Indonesia
+              <div className="row">
+                {Object.entries({
+                  about: "Tentang Kami",
+                  "how-to-order": "Cara Belanja",
+                  shipping: "Pengiriman",
+                  "refund-policy": "Retur & Refund",
+                  privacy: "Privasi",
+                  terms: "Syarat & Ketentuan",
+                }).map(([url, text]) => (
+                  <Link key={url} href={"/" + url}>
+                    {text}
+                  </Link>
+                ))}
+              </div>
             </div>
           </footer>
         )}
@@ -361,49 +443,15 @@ export default function Store({ children }: { children: React.ReactNode }) {
             className="grid gap-3 [&>*]:rounded-lg [&>*]:bg-surface-low [&>*]:p-4 [&>*]:text-left"
             onClick={() => modal.current?.close()}
           >
-            {panel === "Wishlist" ? (
-              shop.favorites.length ? (
-                products
-                  .filter((p) => shop.favorites.includes(p.image))
-                  .map((p) => (
-                    <Link href={`/product/${p.image}`} key={p.image}>
-                      {p.name}
-                    </Link>
-                  ))
-              ) : (
-                <p>Belum ada produk favorit.</p>
-              )
-            ) : panel === "Kategori" ? (
-              products.map((p) => (
-                <button key={p.image} onClick={() => filter(p.name)}>
-                  {p.name}
-                </button>
-              ))
-            ) : panel === "Alamat pengiriman" ? (
-              addresses.map((a) => (
-                <button key={a} onClick={() => shop.setAddress(a)}>
-                  {a}
-                </button>
-              ))
-            ) : panel === "Notifikasi" ? (
-              <Link href="/orders/KO-1024">
-                Lihat perkembangan pesanan #KO-1024
-              </Link>
-            ) : (
-              <>
-                <Link href="/orders/KO-1024">Pesanan Saya</Link>
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    show("Wishlist");
-                  }}
-                >
-                  Wishlist
-                </button>
-                <Link href="/admin">Dashboard Admin</Link>
-                <Link href="/chat">Chat & Pesan</Link>
-              </>
-            )}
+            {shop.addresses.map((a) => (
+              <button key={a} onClick={() => shop.setAddress(a)}>
+                {a === shop.address ? "✓ " : ""}
+                {a}
+              </button>
+            ))}
+            <Link className="font-bold text-primary" href="/account/addresses">
+              Kelola alamat
+            </Link>
           </div>
         </dialog>
       </div>

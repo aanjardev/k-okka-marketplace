@@ -1,5 +1,5 @@
+import { Transaction } from "../../transaction";
 import { notFound } from "next/navigation";
-import Tracking from "./tracking";
 export function generateStaticParams() {
   return [{ id: "KO-1024" }];
 }
@@ -8,6 +8,7 @@ export default async function Page({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  if ((await params).id !== "KO-1024") notFound();
-  return <Tracking />;
+  const { id } = await params;
+  if (!/^KO-\d+$/.test(id)) notFound();
+  return <Transaction view="tracking" id={id} />;
 }

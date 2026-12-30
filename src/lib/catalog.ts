@@ -134,3 +134,25 @@ export const products = [
 }));
 export type Product = (typeof products)[number];
 export const rupiah = (price: number) => "Rp " + price.toLocaleString("id-ID");
+
+export const categoryNames = [
+  "Bolu Pisang",
+  "Paket Duo",
+  "Paket Sarapan",
+  "Paket Keluarga",
+  "Paket Hemat",
+  "Grosir",
+];
+export function slugify(name: string) {
+  return name.toLowerCase().replaceAll(" ", "-");
+}
+export function inCategory(p: Product, i: number) {
+  return [
+    p.units === 1,
+    p.units === 2,
+    p.units === 3,
+    [5, 6, 8].includes(p.units),
+    p.units === 4,
+    p.units >= 10,
+  ][i];
+}

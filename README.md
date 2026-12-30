@@ -1,21 +1,39 @@
 # K-OkkA Marketplace
 
-Prototipe Next.js untuk toko bolu pisang cokelat. Node.js 24 dan npm.
+Prototipe frontend Next.js untuk marketplace bolu pisang cokelat dengan gaya visual Stitch. Semua data pada aplikasi ini bersifat simulasi frontend dan disimpan di sesi tab browser.
+
+## Menjalankan aplikasi
 
 ```sh
 npm ci
 npm run dev
 ```
 
-- http://localhost:3000/ — katalog, pencarian, promo, dan detail produk di `/product/original`.
-- `/cart`, `/checkout`, `/orders/KO-1024` — simulasi belanja dengan tiga barang awal dan voucher HEMAT10.
-- `/chat` — percakapan lokal tanpa pengiriman pesan ke pihak lain.
-- http://localhost:3000/admin — dashboard publik dengan data simulasi.
+Buka `http://localhost:3000/`.
 
-Harga, paket, diskon, penjualan, dan pesanan hanya contoh. Keranjang dan pesanan kembali ke data contoh saat dimuat ulang. Formulir admin hanya menyimpan nama, harga dan status sementara di halaman admin. Belum ada login, database, atau pembayaran. Jangan masukkan data pelanggan sebelum akses admin dilindungi.
+## Alur pembeli
 
-Jalankan `npm run lint && npm run build` untuk validasi. Saat server aktif, jalankan `node check.mjs` untuk memeriksa tujuh halaman.
+- Katalog, pencarian, kategori, promo, flash sale, toko, wishlist, dan detail produk
+- Keranjang dan checkout dengan alamat, pengiriman, voucher HEMAT10, dan pembayaran demo
+- Pembayaran menunggu, berhasil, gagal, kedaluwarsa, invoice, pelacakan, ulasan, komplain, dan retur
+- Login, daftar, verifikasi OTP demo `123456`, lupa kata sandi, profil, alamat, keamanan, notifikasi, dan bantuan
+- Chat toko serta halaman informasi marketplace
 
-## Data demo
+## Portal operasional
 
-Katalog berisi 10 paket simulasi dari empat toko dengan enam foto produk. Harga, ulasan, promo, stok dan identitas toko hanya untuk pratinjau. Satu tarif pengiriman berlaku untuk seluruh pesanan demo. Wishlist dan pilihan chat memakai state lokal. Lampiran chat hanya menampilkan nama berkas. Foto pada formulir admin dipratinjau di browser tanpa diunggah.
+- `/seller` berisi dashboard seller, produk, stok, pesanan, pengiriman, chat, saldo, laporan, profil, dan ulasan
+- `/admin` berisi dashboard admin, produk, kategori, stok, pesanan, merchant, pelanggan, promosi, banner, refund, review, laporan, pengaturan, dan audit
+- `/admin/login` menyediakan akses admin demo
+- Perubahan data hanya berlangsung selama sesi browser
+
+## Validasi
+
+```sh
+npm run lint
+npm run build
+node check.mjs
+```
+
+`check.mjs` memeriksa halaman utama, detail produk, dan seluruh 77 rute halaman.
+
+Harga, stok, foto, identitas toko, dan transaksi hanyalah contoh. Tidak ada database, autentikasi nyata, pembayaran, pengiriman, atau pesan eksternal.
