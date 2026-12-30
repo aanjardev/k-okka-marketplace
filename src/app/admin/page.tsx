@@ -2,6 +2,8 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import {
+  Upload,
+  Filter,
   Store,
   LayoutDashboard,
   Package,
@@ -20,7 +22,7 @@ import {
   Calendar,
   Printer,
   X,
-} from "lucide-react";
+} from "@/components/icons";
 import { products, rupiah } from "@/lib/catalog";
 const statuses = [
   "Semua Pesanan",
@@ -29,7 +31,7 @@ const statuses = [
   "Selesai",
   "Dibatalkan / Retur",
 ];
-const orders = products.map((p, i) => ({
+const orders = products.slice(0, 6).map((p, i) => ({
   ...p,
   buyer: [
     "Dewi Putri",
@@ -65,18 +67,33 @@ const csv = [
 ].join("\n");
 const download = "data:text/csv;charset=utf-8," + encodeURIComponent(csv);
 export default function Admin() {
+  const [advanced, setAdvanced] = useState(false);
+  const [min, setMin] = useState("");
+  const [images, setImages] = useState<string[]>([]);
+  const [variants, setVariants] = useState([
+    "1 bungkus",
+    "5 bungkus",
+    "10 bungkus",
+  ]);
+  const [variant, setVariant] = useState("");
   const [tab, setTab] = useState(0);
   const [query, setQuery] = useState("");
   const [modal, setModal] = useState("");
   const [list, setList] = useState<string[]>([]);
   const ref = useRef<HTMLDialogElement>(null);
   function open(title: string) {
+    if (title === "Tambah Produk Baru") {
+      setImages([]);
+      setVariants(["1 bungkus", "5 bungkus", "10 bungkus"]);
+      setVariant("");
+    }
     setModal(title);
     ref.current?.showModal();
   }
   const filtered = orders.filter(
     (o) =>
       (!tab || o.status === statuses[tab]) &&
+      (!advanced || o.price >= Number(min)) &&
       [o.buyer, o.id, o.name]
         .join(" ")
         .toLowerCase()
@@ -84,7 +101,7 @@ export default function Admin() {
   );
   const order = orders.find((o) => o.id === modal);
   return (
-    <div className="min-h-screen text-sm lg:grid lg:grid-cols-[288px_minmax(0,1fr)] [&_svg]:size-5">
+    <div className="min-h-screen text-sm lg:grid lg:grid-cols-[288px_minmax(0,1fr)] [&_.symbol]:size-5">
       <aside className="bg-inverse p-5 text-[#eef0ff] print:hidden lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto">
         <Link href="/" className="line text-xl font-extrabold text-white">
           <Store />
@@ -115,6 +132,16 @@ export default function Admin() {
                     >
                       <Icon />
                       {label}
+                      {label === "Pesanan Masuk" && (
+                        <span className="mini ml-auto bg-promo text-white">
+                          2
+                        </span>
+                      )}
+                      {label === "Verifikasi Merchant" && (
+                        <span className="mini ml-auto bg-destructive text-white">
+                          3
+                        </span>
+                      )}
                     </button>
                   );
                 })}
@@ -246,14 +273,36 @@ export default function Admin() {
                 </button>
               ))}
             </div>
-            <input
-              type="search"
-              className="field w-full md:max-w-sm"
-              aria-label="Cari pesanan"
-              placeholder="Cari pesanan, pembeli, produk..."
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
+            <div className="row">
+              <input
+                type="search"
+                className="field w-full md:max-w-sm"
+                aria-label="Cari pesanan"
+                placeholder="Cari pesanan, pembeli, produk..."
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+              <button
+                className="chip"
+                aria-pressed={advanced}
+                onClick={() => setAdvanced(!advanced)}
+              >
+                <Filter />
+                Filter Lanjutan
+              </button>
+            </div>
+            {advanced && (
+              <label className="line">
+                Minimum total (Rp)
+                <input
+                  className="field"
+                  type="number"
+                  min="0"
+                  value={min}
+                  onChange={(e) => setMin(e.target.value)}
+                />
+              </label>
+            )}
             <div className="overflow-auto">
               <table className="w-full text-left text-xs whitespace-nowrap [&_td]:p-3 [&_th]:p-3">
                 <thead className="bg-surface-low text-ink">
@@ -306,7 +355,7 @@ export default function Admin() {
           </section>
         </main>
       </div>
-      <dialog ref={ref} aria-label={modal} className="w-[min(92vw,800px)]">
+      <dialog ref={ref} aria-label={modal} className="w-[min(94vw,896px)]">
         <div className="row -mx-6 -mt-6 mb-5 bg-surface-low px-6 py-4">
           <h2 className="line heading">
             {modal === "Tambah Produk Baru" && (
@@ -320,7 +369,7 @@ export default function Admin() {
         </div>
         {modal === "Tambah Produk Baru" ? (
           <form
-            className="grid gap-4 text-[13px] font-semibold sm:grid-cols-2 [&_label]:grid [&_label]:gap-2"
+            className="grid gap-4 text-[13px] font-semibold sm:grid-cols-6 [&_label]:grid [&_label]:min-w-0 [&_label]:gap-2 [&_input]:w-full [&_label]:font-semibold [&_label]:text-[13px]"
             onSubmit={(e) => {
               e.preventDefault();
               const form = new FormData(e.currentTarget);
@@ -335,63 +384,172 @@ export default function Admin() {
               setModal("Manajemen Produk");
             }}
           >
-            <label>
+            <div className="rail items-center justify-between gap-3 sm:col-span-6">
+              {[
+                "Info Dasar",
+                "Harga & Grosir",
+                "Varian & Stok",
+                "Pengiriman",
+              ].map((step, i) => (
+                <a
+                  className="line whitespace-nowrap text-xs"
+                  key={step}
+                  href={"#section-" + i}
+                >
+                  <span
+                    className={`grid size-6 place-items-center rounded-full ${i ? "bg-surface-mid" : "bg-primary text-white"}`}
+                  >
+                    {i + 1}
+                  </span>
+                  {step}
+                </a>
+              ))}
+            </div>
+            <label id="section-0" className="sm:col-span-6">
               Nama Produk *
-              <input required name="name" className="field" maxLength={100} />
+              <input
+                required
+                name="name"
+                className="field"
+                maxLength={100}
+                placeholder="Contoh: Bolu Pisang Cokelat Original"
+              />
             </label>
-            <label>
+            <label className="sm:col-span-2">
               Kategori
               <select className="field">
                 <option>Bolu Pisang</option>
                 <option>Paket Hemat</option>
               </select>
             </label>
-            <label>
+            <label className="sm:col-span-2">
               Brand / Merek
               <input className="field" defaultValue="K-OkkA" />
             </label>
-            <label>
-              Kode SKU Utama
-              <input className="field" />
-            </label>
             <label className="sm:col-span-2">
-              Foto Produk Resmi
-              <input
-                className="field border-dashed border-mint p-6 file:mr-3 file:font-semibold file:text-primary"
-                type="file"
-                accept="image/png,image/jpeg"
-              />
+              Kode SKU Utama
+              <input className="field" placeholder="#KO-2026" />
             </label>
-            <h3 className="font-bold sm:col-span-2">
-              Harga Retail & Grosir Bertingkat
-            </h3>
-            <label>
-              Harga Eceran Normal
-              <input
-                name="price"
-                type="number"
-                min="1"
-                required
-                className="field"
-              />
+            <label className="sm:col-span-6">
+              Foto Produk Resmi (maks. 5 foto)
+              <span className="grid cursor-pointer justify-items-center gap-2 rounded-xl bg-surface-low p-4 text-primary focus-within:ring-2">
+                <Upload className="size-10! rounded-full bg-mint p-2" />
+                Pilih Berkas Komputer
+                <small>JPG atau PNG · Pratinjau lokal</small>
+                <span className="line">
+                  {images.map((url, i) => (
+                    <span
+                      key={i}
+                      className="size-14 rounded-lg bg-cover bg-center"
+                      style={{ backgroundImage: 'url("' + url + '")' }}
+                    />
+                  ))}
+                </span>
+                <input
+                  className="sr-only"
+                  type="file"
+                  multiple
+                  accept="image/png,image/jpeg"
+                  onChange={async (e) => {
+                    const files = Array.from(e.target.files || [])
+                      .filter((f) =>
+                        ["image/png", "image/jpeg"].includes(f.type),
+                      )
+                      .slice(0, 5);
+                    setImages(
+                      await Promise.all(
+                        files.map(
+                          (f) =>
+                            new Promise<string>((resolve) => {
+                              const reader = new FileReader();
+                              reader.onload = () =>
+                                resolve(String(reader.result));
+                              reader.onerror = () => resolve("");
+                              reader.readAsDataURL(f);
+                            }),
+                        ),
+                      ),
+                    );
+                  }}
+                />
+              </span>
             </label>
-            <label>
-              Grosir (Min. 10 bungkus)
-              <input type="number" min="1" className="field" />
-            </label>
-            <label>
-              Berat Bersih (gram)
-              <input type="number" min="1" className="field" />
-            </label>
-            <label>
-              P × L × T (cm)
-              <input className="field" />
-            </label>
-            <p className="muted sm:col-span-2">
+            <section
+              id="section-1"
+              className="grid gap-3 rounded-xl bg-surface-low p-4 sm:col-span-6 sm:grid-cols-3 [&_input]:bg-white"
+            >
+              <h3 className="font-bold sm:col-span-3">
+                Harga Retail & Grosir Bertingkat
+              </h3>
+              {[
+                "Harga Eceran Normal",
+                "Grosir (Min. 10 bungkus)",
+                "Grosir (Min. 50 bungkus)",
+              ].map((label, i) => (
+                <label key={label}>
+                  {label}
+                  <input
+                    name={i ? "wholesale" + i : "price"}
+                    type="number"
+                    min="1"
+                    required={!i}
+                    className="field"
+                    placeholder="Rp"
+                  />
+                </label>
+              ))}
+            </section>
+            <div id="section-2" className="space-y-2 sm:col-span-3">
+              <h3>Varian Tersedia</h3>
+              <div className="flex flex-wrap gap-1">
+                {variants.map((v) => (
+                  <button
+                    className="chip"
+                    key={v}
+                    type="button"
+                    onClick={() => setVariants(variants.filter((x) => x !== v))}
+                  >
+                    {v} ×
+                  </button>
+                ))}
+              </div>
+              <div className="line">
+                <input
+                  className="field"
+                  aria-label="Varian baru"
+                  value={variant}
+                  onChange={(e) => setVariant(e.target.value)}
+                  placeholder="Varian baru"
+                />
+                <button
+                  type="button"
+                  className="chip"
+                  onClick={() => {
+                    if (variant.trim())
+                      setVariants([...new Set([...variants, variant.trim()])]);
+                    setVariant("");
+                  }}
+                >
+                  + Tambah
+                </button>
+              </div>
+            </div>
+            <div id="section-3" className="space-y-2 sm:col-span-3">
+              <h3>Spesifikasi Pengiriman Kurir</h3>
+              <label>
+                Berat Bersih (gram)
+                <input type="number" min="1" className="field" />
+              </label>
+              <label>
+                P × L × T (cm)
+                <input className="field" />
+              </label>
+            </div>
+            <p className="muted sm:col-span-6">
               Demo hanya menyimpan nama, harga, dan status selama halaman
               terbuka.
             </p>
-            <div className="row -mx-6 -mb-6 bg-surface-low px-6 py-4 sm:col-span-2">
+            <div className="row -mx-6 -mb-6 bg-surface-low px-6 py-4 sm:col-span-6">
               <button className="outline-btn">Simpan Draf</button>
               <button type="button" onClick={() => ref.current?.close()}>
                 Batalkan
@@ -414,7 +572,7 @@ export default function Admin() {
             ))}
             <button
               className="action"
-              onClick={() => setModal("Tambah Produk Baru")}
+              onClick={() => open("Tambah Produk Baru")}
             >
               Tambah Produk Baru
             </button>

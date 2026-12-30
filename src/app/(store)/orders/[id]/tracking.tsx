@@ -5,7 +5,15 @@ import Image from "next/image";
 import { useShop } from "../../shop";
 import { Summary } from "../../purchase";
 import { products, rupiah } from "@/lib/catalog";
-import { CheckCircle2, Package, Truck, House, Clipboard } from "lucide-react";
+import {
+  CheckCircle2,
+  Package,
+  Truck,
+  House,
+  Clipboard,
+  Wallet,
+  Printer,
+} from "@/components/icons";
 export default function Tracking() {
   const { order, address } = useShop();
   const data = order ?? {
@@ -18,12 +26,16 @@ export default function Tracking() {
   };
   const [received, setReceived] = useState(false);
   const [message, setMessage] = useState("");
-  const stage = received ? 3 : 2;
+  const stage = received ? 4 : 3;
   return (
     <main className="wrap py-6">
       <div className="row">
         <h1 className="heading">Detail Pesanan</h1>
-        <Link className="outline-btn" href="/chat">
+        <button className="outline-btn ml-auto" onClick={() => window.print()}>
+          <Printer />
+          Cetak Invoice
+        </button>
+        <Link className="action" href="/chat">
           Hubungi Penjual
         </Link>
       </div>
@@ -34,16 +46,20 @@ export default function Tracking() {
             {received ? "Selesai" : "Dalam Pengiriman"}
           </span>
         </div>
-        <div className="grid grid-cols-4">
-          {[CheckCircle2, Package, Truck, House].map((Icon, i) => (
+        <h2 className="line font-bold">
+          <Truck />
+          Progres Pengiriman Barang
+        </h2>
+        <div className="grid grid-cols-5">
+          {[Wallet, CheckCircle2, Package, Truck, House].map((Icon, i) => (
             <div
               key={i}
-              className={`grid justify-items-center gap-3 border-t-4 pt-3 text-xs font-bold ${i === stage && !received ? "border-secondary text-secondary" : i <= stage ? "border-primary text-primary" : "text-subtle"}`}
+              className={`grid justify-items-center gap-3 border-t-4 pt-3 text-[10px] md:text-xs font-bold ${i === stage && !received ? "border-secondary text-secondary" : i <= stage ? "border-primary text-primary" : "text-subtle"}`}
             >
               <Icon
                 className={`size-9! rounded-full p-2 ${i === stage && !received ? "bg-secondary text-white" : i <= stage ? "bg-brand text-white" : "bg-surface-mid"}`}
               />
-              {["Dibayar", "Dikemas", "Dikirim", "Diterima"][i]}
+              {["Dibayar", "Diproses", "Dikemas", "Dikirim", "Diterima"][i]}
             </div>
           ))}
         </div>
@@ -77,7 +93,7 @@ export default function Tracking() {
                     width={64}
                     height={64}
                     alt={p.name}
-                    src={`/images/${p.image}.webp`}
+                    src={`/images/${p.photo}.webp`}
                     className="rounded-lg"
                   />
                   <Link href={`/product/${p.image}`}>
@@ -93,6 +109,7 @@ export default function Tracking() {
             <h2 className="heading mb-5">Status Riwayat Pelacakan</h2>
             {[
               "Pembayaran dikonfirmasi",
+              "Pesanan masuk ke penjual",
               "Pesanan dikemas penjual",
               "Paket dibawa kurir ke alamat penerima",
               "Paket diterima",
@@ -101,7 +118,7 @@ export default function Tracking() {
               .reverse()
               .map((t) => (
                 <p
-                  className="border-l-2 border-primary p-4 first-of-type:font-bold first-of-type:text-primary"
+                  className="relative border-l-2 border-brand p-4 before:absolute before:top-5 before:-left-1.5 before:size-2.5 before:rounded-full before:bg-brand first-of-type:font-bold first-of-type:text-secondary first-of-type:before:bg-secondary"
                   key={t}
                 >
                   {t}
@@ -113,6 +130,13 @@ export default function Tracking() {
           <section className="panel space-y-3">
             <h2 className="heading">Alamat Pengiriman</h2>
             <p>{data.address}</p>
+            {Object.entries(data.notes ?? {})
+              .filter(([, note]) => note)
+              .map(([shop, note]) => (
+                <p className="muted wrap-anywhere" key={shop}>
+                  {shop} · {note}
+                </p>
+              ))}
           </section>
           <section className="panel space-y-4">
             <h2 className="heading">Rincian Pembayaran</h2>
@@ -125,6 +149,9 @@ export default function Tracking() {
             >
               {received ? "Pesanan selesai" : "Pesanan Diterima"}
             </button>
+            <Link className="outline-btn w-full" href="/chat">
+              Ajukan Komplain
+            </Link>
           </section>
         </div>
       </div>

@@ -1,5 +1,5 @@
 "use client";
-import Image from "next/image";
+import { ProductCard, FlashCard } from "./product-card";
 import Link from "next/link";
 import { useState, useEffect } from "react";
 import {
@@ -22,12 +22,10 @@ import {
   Gift,
   Cookie,
   Tags,
-  Star,
-  Plus,
-  Store,
+  Verified,
   MessagesSquare,
-} from "lucide-react";
-import { products, rupiah } from "@/lib/catalog";
+} from "@/components/icons";
+import { products, merchants } from "@/lib/catalog";
 import { Address, useShop } from "./shop";
 function Timer() {
   const [seconds, setSeconds] = useState(9900);
@@ -95,15 +93,43 @@ const slides = [
   ],
 ];
 export default function Home() {
-  const { filter, query, change, show, setCoupon, coupon } = useShop();
+  const { filter, query, show, setCoupon, coupon } = useShop();
   const [slide, setSlide] = useState(0);
-  const [sort, setSort] = useState("Populer");
+  const [sort, setSort] = useState("Untuk Anda");
   const [title, desc, slug] = slides[slide];
-  const list = products.filter((p) =>
-    p.name.toLowerCase().includes(query.toLowerCase().trim()),
-  );
-  if (sort === "Harga Terendah") list.sort((a, b) => a.price - b.price);
-  if (sort === "Terbaru") list.reverse();
+  const [expanded, setExpanded] = useState(false);
+  const tabs = [
+    "Untuk Anda",
+    "Paling Laris",
+    "Official Store",
+    "Diskon Terbesar",
+    "Paket Keluarga",
+    "Grosir",
+  ];
+  const list = products
+    .filter(
+      (p) =>
+        query === p.store.name ||
+        p.name.toLowerCase().includes(query.toLowerCase().trim()),
+    )
+    .filter((p) => {
+      if (query) return true;
+      if (sort === "Official Store") return p.store.official;
+      if (sort === "Paket Keluarga") return p.units >= 4 && p.units < 10;
+      if (sort === "Grosir") return p.units >= 10;
+      return true;
+    });
+  if (sort === "Paling Laris") list.sort((a, b) => b.sold - a.sold);
+  if (sort === "Diskon Terbesar")
+    list.sort(
+      (a, b) =>
+        Number(b.label.startsWith("Diskon")) -
+        Number(a.label.startsWith("Diskon")),
+    );
+  function category(i: number) {
+    if (i === 6) document.getElementById("sale")?.scrollIntoView();
+    else filter(i === 7 ? "" : products[i].name);
+  }
   return (
     <>
       <section className="bg-white shadow-sm">
@@ -120,7 +146,7 @@ export default function Home() {
               <button
                 key={i}
                 className={`line max-md:flex-col max-md:text-[11px] ${i === 6 ? "text-secondary" : "hover:text-primary"}`}
-                onClick={() => filter(products[i]?.name || "")}
+                onClick={() => category(i)}
               >
                 <span
                   className={`max-md:rounded-2xl max-md:bg-white max-md:p-4 max-md:shadow-xs ${i === 6 ? "" : "text-primary md:hidden"}`}
@@ -144,7 +170,7 @@ export default function Home() {
         <section className="grid gap-6 lg:grid-cols-10">
           <div className="promo relative isolate flex min-h-64 flex-col justify-between overflow-hidden rounded-xl p-5 text-white shadow-sm md:min-h-[352px] md:p-8 lg:col-span-7">
             <div key={slug} className="banner space-y-3">
-              <div className="line flex-wrap text-[11px] leading-[14px] font-bold [&_svg]:size-3.5">
+              <div className="line flex-wrap text-[11px] leading-[14px] font-bold [&_.symbol]:size-3.5">
                 <span className="line rounded-full bg-mint px-3 py-1 text-primary md:bg-promo md:text-white">
                   <Zap className="fill-current" />
                   PEKAN PROMO
@@ -274,7 +300,7 @@ export default function Home() {
               <button
                 className="group relative grid h-[120px] place-content-center justify-items-center gap-2 rounded-xl bg-white px-1 text-[13px] leading-4 font-semibold shadow-xs last:bg-surface-low hover:shadow-md"
                 key={i}
-                onClick={() => filter(products[i]?.name || "")}
+                onClick={() => category(i)}
               >
                 <span
                   className={`relative rounded-2xl p-4 motion-safe:transition-transform group-hover:-translate-y-1 ${i === 7 ? "bg-surface-high" : "bg-surface-low text-primary"}`}
@@ -298,7 +324,7 @@ export default function Home() {
           className="rounded-xl md:bg-linear-to-br md:from-white md:to-surface-low md:shadow-md md:p-6"
         >
           <div className="row mb-3 max-md:rounded-2xl max-md:bg-linear-to-r max-md:from-promo max-md:via-secondary max-md:to-promo max-md:p-3 md:mb-4">
-            <h2 className="line flex-wrap text-white md:text-ink">
+            <h2 className="line flex-wrap text-white max-md:flex-col max-md:items-start md:text-ink">
               <span className="line text-lg font-extrabold md:rounded-lg md:bg-promo md:px-3 md:py-1.5 md:text-[13px] md:leading-4 md:text-white">
                 <Flame className="md:size-4!" /> FLASH SALE
               </span>
@@ -308,135 +334,132 @@ export default function Home() {
               <Timer />
             </h2>
             <button
-              className="line hidden text-[13px] font-bold text-secondary md:flex"
+              className="line text-xs font-bold text-white md:text-promo"
               onClick={() => filter("")}
             >
-              Lihat Semua Promo Kilat <ArrowRight />
+              Lihat Semua<span className="hidden md:inline">Promo Kilat</span>{" "}
+              <ArrowRight />
             </button>
           </div>
-          <div className="rail gap-4">
-            {products.map((p, i) => (
-              <Link
-                href={`/product/${p.image}`}
+
+          <div className="rail gap-3 pb-1 md:gap-4">
+            {products.slice(0, 6).map((p, i) => (
+              <FlashCard
                 key={p.image}
-                className="sale-item relative w-40 p-2 md:p-3 shrink-0 overflow-hidden rounded-xl bg-white shadow-xs md:w-auto md:flex-1"
-              >
-                <Image
-                  src={`/images/${p.image}.webp`}
-                  width={340}
-                  height={340}
-                  alt={p.name}
-                  className="w-full rounded-lg"
-                />
-                <span className="absolute top-4 left-4 rounded-sm bg-destructive md:bg-promo px-1.5 py-0.5 shadow-sm text-[11px] leading-[14px] font-bold text-white">
-                  -20%
-                </span>
-                <div className="pt-2">
-                  <h3 className="min-h-10 text-sm font-medium">{p.name}</h3>
-                  <b className="mt-1 block text-base leading-5 text-secondary md:text-promo">
-                    {rupiah(p.price)}
-                  </b>
-                  <s className="text-xs text-subtle">
-                    {rupiah(p.price * 1.25)}
-                  </s>
-                  <progress
-                    className="mt-2 mb-1 block h-1.5 w-full"
-                    value={78 - i * 6}
-                    max={100}
-                  />
-                  <small>Terjual {78 - i * 6}%</small>
-                </div>
-              </Link>
+                p={p}
+                percent={[78, 92, 60, 45, 85, 50][i]}
+              />
             ))}
           </div>
         </section>
         <section id="official" className="hidden space-y-4 md:block">
-          <h2 className="line heading">
-            <ShieldCheck className="text-primary" />
-            Official Store Pilihan
-          </h2>
-          <div className="grid grid-cols-3 gap-4">
-            {["K-OkkA Official", "Bolu Pisang Bali", "K-OkkA Grosir"].map(
-              (name, i) => (
-                <div key={name} className="panel space-y-4">
-                  <div className="line">
-                    <Store className="text-primary" />
-                    <b>{name}</b>
-                    <ShieldCheck className="text-primary" />
-                  </div>
-                  <p className="muted">Jakarta Barat · 99% Positif</p>
-                  <button
-                    className="outline-btn w-full"
-                    onClick={() => filter(["", "Bolu", "Grosir"][i])}
-                  >
-                    Kunjungi Toko
-                  </button>
-                </div>
-              ),
-            )}
-          </div>
-        </section>
-        <section id="catalog" className="space-y-5">
           <div className="row">
-            <h2 className="heading md:text-2xl">
-              {query ? "Hasil pencarian" : "Rekomendasi Untuk Anda"}
-            </h2>
-            <div className="rail gap-2">
-              {["Populer", "Terbaru", "Harga Terendah"].map((s) => (
-                <button
-                  key={s}
-                  className={`rounded-full px-4 py-2 text-xs font-bold whitespace-nowrap ${s === sort ? "bg-primary text-white" : "bg-white"}`}
-                  onClick={() => setSort(s)}
-                >
-                  {s}
-                </button>
-              ))}
+            <div>
+              <h2 className="line heading">
+                <ShieldCheck className="text-primary" />
+                Official Store Pilihan
+              </h2>
+              <p className="muted">Produk pilihan dan pengiriman terlacak</p>
             </div>
-          </div>
-          {query && (
-            <button className="text-primary" onClick={() => filter("")}>
-              Hapus filter “{query}” ×
+            <button
+              className="line text-xs font-semibold text-primary"
+              onClick={() => {
+                setSort("Official Store");
+                filter("");
+              }}
+            >
+              Lihat Semua Brand Resmi <ChevronRight />
             </button>
-          )}
-          {!list.length && <p>Produk tidak ditemukan.</p>}
-          <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-5">
-            {list.map((p) => (
-              <article
-                key={p.image}
-                className="overflow-hidden rounded-xl bg-white shadow-sm hover:shadow-md"
-              >
-                <Link href={`/product/${p.image}`}>
-                  <Image
-                    width={480}
-                    height={480}
-                    src={`/images/${p.image}.webp`}
-                    alt={p.name}
-                    className="w-full"
-                  />
-                  <h3 className="min-h-14 p-3 pb-0 font-medium">{p.name}</h3>
-                </Link>
-                <div className="space-y-2 p-3">
-                  <div className="row gap-1">
-                    <b className="text-base text-primary">{rupiah(p.price)}</b>
-                    <button
-                      aria-label={`Tambah ${p.name}`}
-                      className="rounded-lg bg-mint/30 p-1 text-primary"
-                      onClick={() => change(p.image, 1)}
-                    >
-                      <Plus />
-                    </button>
+          </div>
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            {merchants.map((m, i) => (
+              <div key={m.name} className="panel flex flex-col gap-4 md:p-4">
+                <div className="line">
+                  <span
+                    className={`grid size-12 shrink-0 place-items-center rounded-full font-extrabold text-primary ${["bg-primary/10", "bg-surface-high", "bg-mint/50", "bg-peach/50"][i]}`}
+                  >
+                    {m.initials}
+                  </span>
+                  <div>
+                    <h3 className="line font-bold">
+                      {m.name}
+                      {m.official && (
+                        <Verified className="size-4 text-primary" />
+                      )}
+                    </h3>
+                    <p className="muted">{m.line}</p>
                   </div>
-                  <p className="line text-xs">
-                    <Star className="fill-amber-400 text-amber-400" />
-                    4.9 · {p.sold} terjual
-                  </p>
-                  <p className="line text-xs text-ink">
-                    <Store /> Jakarta Barat
-                  </p>
                 </div>
-              </article>
+                <p className="text-xs text-ink">
+                  {m.followers} Pengikut • 99% Positif
+                </p>
+                <button
+                  className="outline-btn mt-auto"
+                  onClick={() => filter(m.name)}
+                >
+                  Kunjungi Toko
+                </button>
+              </div>
             ))}
           </div>
+        </section>
+        <section id="catalog" className="space-y-3 md:space-y-4">
+          <div className="row">
+            <div>
+              <h2 className="heading md:text-2xl">
+                {query ? "Hasil pencarian" : "Rekomendasi Untuk Anda"}
+              </h2>
+              <p className="muted hidden md:block">
+                Pilihan bolu pisang dan paket favorit pembeli
+              </p>
+            </div>
+            {query ? (
+              <button
+                className="text-primary"
+                onClick={() => {
+                  setSort("Untuk Anda");
+                  filter("");
+                }}
+              >
+                Hapus filter “{query}” ×
+              </button>
+            ) : (
+              <div className="rail max-w-full gap-2">
+                {tabs.map((s, i) => (
+                  <button
+                    key={s}
+                    aria-pressed={s === sort}
+                    className={`chip ${i > 3 ? "hidden md:flex" : ""}`}
+                    onClick={() => {
+                      setSort(s);
+                      setExpanded(false);
+                    }}
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          {!list.length && <p>Produk tidak ditemukan.</p>}
+          <div className="product-grid">
+            {list.map((p, i) => (
+              <div
+                className={`min-w-0 [&>article]:h-full ${i >= 6 && !expanded ? "hidden md:block" : ""}`}
+                key={p.image}
+              >
+                <ProductCard p={p} />
+              </div>
+            ))}
+          </div>
+          {list.length > 6 && !expanded && (
+            <button
+              className="outline-btn w-full md:hidden"
+              onClick={() => setExpanded(true)}
+            >
+              Muat Produk Lainnya
+            </button>
+          )}
         </section>
         <div className="panel row font-bold">
           <span className="line">

@@ -3,8 +3,20 @@ import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { Truck, MapPin, Wallet, Trash2, ShieldCheck } from "lucide-react";
-import { products, rupiah } from "@/lib/catalog";
+import {
+  Heart,
+  HeartFilled,
+  MessageCircle,
+  Ticket,
+  Lock,
+  Truck,
+  MapPin,
+  Wallet,
+  Trash2,
+  ShieldCheck,
+} from "@/components/icons";
+import { ProductCard } from "./product-card";
+import { products, rupiah, merchants } from "@/lib/catalog";
 import { useShop, type Order } from "./shop";
 
 export function Summary({ order }: { order: Order }) {
@@ -15,7 +27,10 @@ export function Summary({ order }: { order: Order }) {
   return (
     <div className="space-y-4">
       <div className="row">
-        Subtotal produk <b>{rupiah(subtotal)}</b>
+        Subtotal produk <b>{rupiah(subtotal * 1.25)}</b>
+      </div>
+      <div className="row text-secondary">
+        Diskon langsung <b>−{rupiah(subtotal * 0.25)}</b>
       </div>
       <div className="row">
         Ongkos kirim <b>{rupiah(order.fee)}</b>
@@ -34,6 +49,10 @@ export function Summary({ order }: { order: Order }) {
 }
 export default function Purchase({ checkout = false }: { checkout?: boolean }) {
   const {
+    setChatProduct,
+    favorites,
+    favorite,
+    setFavorites,
     selected,
     setSelected,
     cart,
@@ -45,6 +64,15 @@ export default function Purchase({ checkout = false }: { checkout?: boolean }) {
     setOrder,
     setCart,
   } = useShop();
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const methods = [
+    ["Instant / QRIS", "QRIS"],
+    ["Virtual Account Bank", "BCA Virtual Account", "Mandiri Virtual Account"],
+    ["E-Wallet", "GoPay", "OVO"],
+    ["Saldo Toko", "Saldo Toko"],
+    ["COD", "Bayar di Tempat"],
+  ];
+  const [method, setMethod] = useState(0);
   const [shipping, setShipping] = useState("Reguler");
   const [payment, setPayment] = useState("QRIS");
   const [error, setError] = useState("");
@@ -64,6 +92,7 @@ export default function Purchase({ checkout = false }: { checkout?: boolean }) {
   );
   const order = {
     items,
+    notes,
     fee: subtotal && shipping === "Reguler" ? 12000 : subtotal ? 24000 : 0,
     shipping,
     address,
@@ -102,7 +131,7 @@ export default function Purchase({ checkout = false }: { checkout?: boolean }) {
         </div>
       ) : (
         <div className="steps">
-          <div className="space-y-5">
+          <div className="min-w-0 space-y-5">
             {checkout ? (
               <section className="panel space-y-4">
                 <h2 className="line heading">
@@ -119,151 +148,286 @@ export default function Purchase({ checkout = false }: { checkout?: boolean }) {
                 </button>
               </section>
             ) : (
-              <label className="panel line">
-                <input
-                  type="checkbox"
-                  checked={lines.every((p) => items[p.image])}
-                  onChange={(e) =>
-                    setExcluded(
-                      e.target.checked ? [] : lines.map((p) => p.image),
-                    )
-                  }
-                />
-                Pilih Semua ({lines.length} barang)
-              </label>
-            )}
-            <section className="panel space-y-4">
-              <h2 className="line heading">
-                <ShieldCheck className="text-primary" />
-                {checkout ? "Paket Pengiriman · " : ""}K-OkkA Official
-              </h2>
-              {lines.map((p) => (
-                <div
-                  key={p.image}
-                  className="flex items-start gap-3 border-t py-5"
-                >
-                  {!checkout && (
-                    <input
-                      aria-label={p.name}
-                      type="checkbox"
-                      checked={!!items[p.image]}
-                      onChange={(e) =>
-                        setExcluded(
-                          e.target.checked
-                            ? excluded.filter((id) => id !== p.image)
-                            : [...excluded, p.image],
-                        )
-                      }
-                    />
-                  )}
-                  <Image
-                    width={112}
-                    height={112}
-                    src={`/images/${p.image}.webp`}
-                    alt={p.name}
-                    className="w-16 rounded-lg md:w-28"
+              <div className="panel row">
+                <label className="line">
+                  <input
+                    type="checkbox"
+                    checked={lines.every((p) => items[p.image])}
+                    onChange={(e) =>
+                      setExcluded(
+                        e.target.checked ? [] : lines.map((p) => p.image),
+                      )
+                    }
                   />
-                  <div className="min-w-0 flex-1 space-y-3">
-                    <Link className="font-bold" href={`/product/${p.image}`}>
-                      {p.name}
-                    </Link>
-                    <p className="muted">
-                      Pisang cokelat · {cart[p.image]} paket
-                    </p>
-                    <div className="row">
-                      <b className="text-base text-primary">
-                        {rupiah(cart[p.image] * p.price)}
-                      </b>
-                      {!checkout && (
-                        <div className="line">
-                          <button
-                            aria-label="Hapus"
-                            onClick={() => change(p.image, -99)}
-                          >
-                            <Trash2 />
-                          </button>
-                          <button
-                            className="field"
-                            disabled={cart[p.image] === 1}
-                            onClick={() => change(p.image, -1)}
-                          >
-                            −
-                          </button>
-                          {cart[p.image]}
-                          <button
-                            className="field"
-                            disabled={cart[p.image] >= 99}
-                            onClick={() => change(p.image, 1)}
-                          >
-                            +
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  </div>
+                  Pilih Semua ({lines.length} barang)
+                </label>
+                <div className="line flex-wrap text-xs">
+                  <button
+                    className="line text-destructive"
+                    disabled={!subtotal}
+                    onClick={() =>
+                      setCart(
+                        Object.fromEntries(
+                          Object.entries(cart).filter(([k]) => !items[k]),
+                        ),
+                      )
+                    }
+                  >
+                    <Trash2 /> Hapus pilihan
+                  </button>
+                  <button
+                    className="line text-primary"
+                    disabled={!subtotal}
+                    onClick={() => {
+                      setFavorites([
+                        ...new Set([...favorites, ...Object.keys(items)]),
+                      ]);
+                      setCart(
+                        Object.fromEntries(
+                          Object.entries(cart).filter(([k]) => !items[k]),
+                        ),
+                      );
+                      show("Wishlist");
+                    }}
+                  >
+                    <Heart /> Pindahkan ke Wishlist
+                  </button>
                 </div>
-              ))}
-              {checkout && (
-                <>
-                  <label className="line font-bold">
-                    <Truck />
-                    Kurir
-                    <select
-                      className="field"
-                      value={shipping}
-                      onChange={(e) => setShipping(e.target.value)}
+              </div>
+            )}
+            {merchants.map((merchant, index) => {
+              const group = lines.filter((p) => p.merchant === index);
+              if (!group.length) return null;
+              return (
+                <section
+                  key={merchant.name}
+                  className="panel overflow-hidden space-y-4"
+                >
+                  <div className="row -mx-4 -mt-4 bg-surface-low p-4 md:-mx-6 md:-mt-6 md:px-6">
+                    <div>
+                      <h2 className="line flex-wrap font-bold">
+                        <ShieldCheck className="text-primary" />
+                        {merchant.name}
+                        {merchant.official && (
+                          <span className="mini bg-primary text-white">
+                            Official Store
+                          </span>
+                        )}
+                      </h2>
+                      <p className="muted mt-1">
+                        {merchant.city} · {group.length} produk
+                      </p>
+                    </div>
+                    <Link
+                      className="chip bg-white text-primary"
+                      href="/chat"
+                      onClick={() => setChatProduct(group[0].image)}
                     >
-                      <option value="Reguler">Reguler · 2–3 hari</option>
-                      <option value="Ekspres">Ekspres · 1 hari</option>
-                    </select>
-                  </label>
-                </>
-              )}
-            </section>
-            {checkout ? (
-              <section className="panel space-y-4">
-                <h2 className="line heading">
-                  <Wallet />
-                  Metode Pembayaran
-                </h2>
-                {[
-                  "QRIS",
-                  "BCA Virtual Account",
-                  "Mandiri Virtual Account",
-                  "GoPay",
-                ].map((m) => (
-                  <label key={m} className="line field">
-                    <input
-                      type="radio"
-                      name="payment"
-                      checked={payment === m}
-                      onChange={() => setPayment(m)}
-                    />
-                    {m}
-                  </label>
-                ))}
-              </section>
-            ) : (
-              <section className="panel space-y-3">
-                <h2 className="heading">Sering Dibeli Bersama</h2>
-                {products
-                  .filter((p) => !cart[p.image])
-                  .map((p) => (
-                    <div className="row" key={p.image}>
-                      {p.name}
-                      <button
-                        className="outline-btn"
-                        onClick={() => change(p.image, 1)}
-                      >
-                        + Tambah
-                      </button>
+                      <MessageCircle />
+                      Chat Penjual
+                    </Link>
+                  </div>
+                  {group.map((p) => (
+                    <div
+                      key={p.image}
+                      className="flex items-start gap-3 border-t py-5"
+                    >
+                      {!checkout && (
+                        <input
+                          aria-label={p.name}
+                          type="checkbox"
+                          checked={!!items[p.image]}
+                          onChange={(e) =>
+                            setExcluded(
+                              e.target.checked
+                                ? excluded.filter((id) => id !== p.image)
+                                : [...excluded, p.image],
+                            )
+                          }
+                        />
+                      )}
+                      <Image
+                        width={112}
+                        height={112}
+                        src={`/images/${p.photo}.webp`}
+                        alt={p.name}
+                        className="w-16 rounded-lg md:w-28"
+                      />
+                      <div className="min-w-0 flex-1 space-y-3">
+                        <Link
+                          className="font-bold"
+                          href={`/product/${p.image}`}
+                        >
+                          {p.name}
+                        </Link>
+                        <p className="muted">
+                          Pisang cokelat · {cart[p.image]} paket
+                        </p>
+                        <div className="row">
+                          <b className="text-base text-primary">
+                            {rupiah(cart[p.image] * p.price)}
+                          </b>
+                          {!checkout && (
+                            <div className="line">
+                              <button
+                                aria-label="Favorit"
+                                className="text-primary"
+                                aria-pressed={favorites.includes(p.image)}
+                                onClick={() => favorite(p.image)}
+                              >
+                                {favorites.includes(p.image) ? (
+                                  <HeartFilled />
+                                ) : (
+                                  <Heart />
+                                )}
+                              </button>
+                              <button
+                                aria-label="Hapus"
+                                onClick={() => change(p.image, -99)}
+                              >
+                                <Trash2 />
+                              </button>
+                              <button
+                                className="field"
+                                disabled={cart[p.image] === 1}
+                                onClick={() => change(p.image, -1)}
+                              >
+                                −
+                              </button>
+                              {cart[p.image]}
+                              <button
+                                className="field"
+                                disabled={cart[p.image] >= 99}
+                                onClick={() => change(p.image, 1)}
+                              >
+                                +
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
                     </div>
                   ))}
+                  <button
+                    className="row w-full rounded-lg bg-mint/25 p-3 text-xs font-semibold text-primary"
+                    onClick={() => setCoupon(!coupon)}
+                  >
+                    <span className="line">
+                      <Ticket />
+                      Voucher HEMAT10 · Diskon 10%
+                    </span>
+                    {coupon ? "Lepas voucher" : "Gunakan voucher"}
+                  </button>
+                  {checkout && (
+                    <label className="grid gap-2 rounded-lg bg-surface-low p-3 text-xs font-bold">
+                      Catatan untuk penjual
+                      <input
+                        maxLength={180}
+                        className="field bg-white font-normal"
+                        value={notes[merchant.name] || ""}
+                        onChange={(e) =>
+                          setNotes({
+                            ...notes,
+                            [merchant.name]: e.target.value,
+                          })
+                        }
+                        placeholder="Tuliskan catatan (opsional)"
+                      />
+                    </label>
+                  )}
+                </section>
+              );
+            })}
+            {checkout ? (
+              <>
+                <section className="panel space-y-4">
+                  <h2 className="line heading">
+                    <Truck />
+                    Pengiriman
+                  </h2>
+                  <p className="muted">Satu tarif demo untuk semua paket</p>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {["Reguler", "Ekspres"].map((m, i) => (
+                      <label
+                        key={m}
+                        className="field line cursor-pointer has-checked:border-primary has-checked:bg-white"
+                      >
+                        <input
+                          type="radio"
+                          name="shipping"
+                          checked={m === shipping}
+                          onChange={() => setShipping(m)}
+                        />
+                        <span>
+                          {m}
+                          <small className="block">
+                            {i ? "1 hari" : "2–3 hari"}
+                          </small>
+                        </span>
+                        <b className="ml-auto text-primary">
+                          {rupiah(i ? 24000 : 12000)}
+                        </b>
+                      </label>
+                    ))}
+                  </div>
+                </section>
+                <section className="panel space-y-4">
+                  <h2 className="line heading">
+                    <Wallet />
+                    Metode Pembayaran
+                  </h2>
+                  <div className="rail max-w-full gap-2">
+                    {methods.map(([name, first], i) => (
+                      <button
+                        className="chip"
+                        key={name}
+                        aria-pressed={method === i}
+                        onClick={() => {
+                          setMethod(i);
+                          setPayment(first);
+                        }}
+                      >
+                        {name}
+                      </button>
+                    ))}
+                  </div>
+                  {methods[method].slice(1).map((m) => (
+                    <label
+                      key={m}
+                      className="line field cursor-pointer has-checked:border-primary"
+                    >
+                      <input
+                        type="radio"
+                        name="payment"
+                        checked={payment === m}
+                        onChange={() => setPayment(m)}
+                      />
+                      {m}
+                    </label>
+                  ))}
+                  <p className="muted">
+                    Pilihan hanya untuk simulasi. Tidak ada dana yang ditagih.
+                  </p>
+                </section>
+              </>
+            ) : (
+              <section className="space-y-3">
+                <h2 className="heading">Sering Dibeli Bersama</h2>
+                <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+                  {products
+                    .filter((p) => !cart[p.image])
+                    .slice(0, 3)
+                    .map((p) => (
+                      <ProductCard key={p.image} p={p} />
+                    ))}
+                </div>
               </section>
             )}
           </div>
           <aside className="panel h-fit space-y-5 lg:sticky lg:top-24">
-            <h2 className="heading">Ringkasan Belanja</h2>
+            <h2 className="heading">
+              {checkout ? "Ringkasan Pembayaran" : "Ringkasan Belanja"}
+            </h2>
             {coupon ? (
               <button onClick={() => setCoupon(false)} className="text-primary">
                 HEMAT10 diterapkan ×
@@ -292,7 +456,7 @@ export default function Purchase({ checkout = false }: { checkout?: boolean }) {
                 <button className="outline-btn">Pakai</button>
               </form>
             )}
-            {error && <p role="alert">{error}</p>}
+            {!coupon && error && <p role="alert">{error}</p>}
             <Summary order={order} />
             <button
               className="action w-full"
@@ -301,7 +465,9 @@ export default function Purchase({ checkout = false }: { checkout?: boolean }) {
             >
               {checkout ? "Buat Pesanan Demo" : "Lanjut Checkout"}
             </button>
-            <p className="muted">Simulasi tanpa pembayaran nyata.</p>
+            <p className="muted">
+              <Lock className="size-4" /> Simulasi tanpa pembayaran nyata.
+            </p>
           </aside>
         </div>
       )}

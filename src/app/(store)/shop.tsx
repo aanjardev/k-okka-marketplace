@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import {
   Bell,
+  Heart,
   Truck,
   MessagesSquare,
   Search,
@@ -16,7 +17,7 @@ import {
   MapPin,
   X,
   ChevronDown,
-} from "lucide-react";
+} from "@/components/icons";
 import { products } from "@/lib/catalog";
 
 export type Basket = Record<string, number>;
@@ -27,6 +28,7 @@ export type Order = {
   payment: string;
   address: string;
   shipping: string;
+  notes?: Record<string, string>;
 };
 const addresses = [
   "Rumah - Jl. Kebon Jeruk No. 14, Jakarta Barat",
@@ -39,6 +41,13 @@ function useShopState() {
     pisang: 1,
   });
   const [selected, setSelected] = useState(products.map((p) => p.image));
+  const [chatProduct, setChatProduct] = useState<string>();
+  const [favorites, setFavorites] = useState<string[]>([]);
+  function favorite(id: string) {
+    setFavorites((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+    );
+  }
   const [query, setQuery] = useState("");
   const [address, setAddress] = useState(addresses[0]);
   const [coupon, setCoupon] = useState(false);
@@ -61,6 +70,11 @@ function useShopState() {
     router.push("/#catalog");
   }
   return {
+    chatProduct,
+    setChatProduct,
+    favorites,
+    setFavorites,
+    favorite,
     selected,
     setSelected,
     cart,
@@ -123,10 +137,34 @@ export default function Store({ children }: { children: React.ReactNode }) {
               />
             </Link>
             {secure ? (
-              <div className="ml-auto line text-xs font-bold text-primary">
-                <Lock />
-                Simulasi Checkout <Link href="/cart">Keranjang</Link>
-              </div>
+              <>
+                <span className="line hidden text-xs text-primary lg:flex">
+                  <Lock />
+                  Simulasi Checkout
+                </span>
+                <div className="line mx-auto text-xs font-semibold md:gap-4">
+                  <Link href="/cart" className="text-primary">
+                    1. Keranjang
+                  </Link>
+                  <span className="h-px w-5 bg-surface-high" />
+                  <span
+                    className={
+                      path === "/checkout" ? "text-primary" : "text-subtle"
+                    }
+                  >
+                    2. Pengiriman & Pembayaran
+                  </span>
+                  <span className="hidden text-subtle md:block">
+                    — 3. Selesai
+                  </span>
+                </div>
+                <button
+                  className="line hidden text-xs md:flex"
+                  onClick={account}
+                >
+                  Alex W. <User />
+                </button>
+              </>
             ) : (
               <>
                 <nav className="hidden gap-6 rounded-lg bg-surface-low px-4 py-2 text-[13px] leading-4 font-semibold xl:flex">
@@ -169,7 +207,7 @@ export default function Store({ children }: { children: React.ReactNode }) {
                   />
                 </form>
                 <Link
-                  className="hidden md:block"
+                  className="relative hidden md:block after:absolute after:-top-1 after:-right-1 after:size-2 after:rounded-full after:bg-promo"
                   aria-label="Lacak pesanan"
                   href="/orders/KO-1024"
                 >
@@ -178,7 +216,11 @@ export default function Store({ children }: { children: React.ReactNode }) {
                 <Link aria-label="Chat" href="/chat">
                   <MessagesSquare />
                 </Link>
-                <button aria-label="Notifikasi" onClick={alerts}>
+                <button
+                  className="relative after:absolute after:-top-1 after:-right-1 after:size-2 after:rounded-full after:bg-destructive"
+                  aria-label="Notifikasi"
+                  onClick={alerts}
+                >
                   <Bell />
                 </button>
                 <Link
@@ -194,8 +236,17 @@ export default function Store({ children }: { children: React.ReactNode }) {
                   )}
                 </Link>
                 <button
+                  aria-label="Wishlist"
+                  className="hidden md:block"
+                  onClick={() => show("Wishlist")}
+                >
+                  <Heart
+                    className={shop.favorites.length ? "text-destructive" : ""}
+                  />
+                </button>
+                <button
                   onClick={account}
-                  className="line ml-1"
+                  className="line ml-1 md:border-l md:pl-4"
                   aria-label="Akun"
                 >
                   <span className="rounded-full bg-mint/30 p-1.5 text-primary ring-1 ring-mint">
@@ -209,43 +260,67 @@ export default function Store({ children }: { children: React.ReactNode }) {
           </div>
         </header>
         {children}
-        <footer className="mt-10 bg-white py-10 shadow-sm">
-          <div className="wrap grid grid-cols-2 gap-6 text-sm md:grid-cols-4">
-            <div>
-              <Image
-                src="/images/brand.webp"
-                width={135}
-                height={58}
-                alt="K-OkkA"
-              />
-              <p className="mt-3 muted">© 2026 K-OkkA Marketplace</p>
+        {secure ? (
+          <footer className="bg-white py-8">
+            <div className="wrap row muted">
+              <span className="line">
+                <Lock />
+                Simulasi tanpa transaksi nyata
+              </span>
+              © 2026 K-OkkA Marketplace
             </div>
-            <div className="space-y-3">
-              <b>CUSTOMER CARE</b>
-              <Link className="block" href="/chat">
-                Help Center & Chat
-              </Link>
-              <Link className="block" href="/orders/KO-1024">
-                Track Package
-              </Link>
+          </footer>
+        ) : (
+          <footer className="mt-10 bg-white py-10 shadow-sm">
+            <div className="wrap grid grid-cols-2 gap-6 text-sm md:grid-cols-4">
+              <div>
+                <Image
+                  src="/images/brand.webp"
+                  width={135}
+                  height={58}
+                  alt="K-OkkA"
+                />
+                <p className="mt-3 muted">© 2026 K-OkkA Marketplace</p>
+              </div>
+              <div className="space-y-3">
+                <b>CUSTOMER CARE</b>
+                <Link className="block" href="/chat">
+                  Help Center & Chat
+                </Link>
+                <Link className="block" href="/orders/KO-1024">
+                  Track Package
+                </Link>
+                <Link className="block" href="/cart">
+                  Shopping Cart
+                </Link>
+              </div>
+              <div className="space-y-3">
+                <b>SHOP & DISCOVER</b>
+                <button className="block" onClick={() => filter("")}>
+                  All Categories
+                </button>
+                <Link className="block" href="/#sale">
+                  Flash Deals
+                </Link>
+                <Link href="/#catalog" className="block">
+                  Trending Now
+                </Link>
+              </div>
+              <div className="space-y-3">
+                <b>MERCHANT TOOLS</b>
+                <Link className="block" href="/admin">
+                  Merchant Dashboard
+                </Link>
+                <Link href="/chat" className="block">
+                  Merchant Support
+                </Link>
+              </div>
             </div>
-            <div className="space-y-3">
-              <b>SHOP & DISCOVER</b>
-              <button className="block" onClick={() => filter("")}>
-                All Categories
-              </button>
-              <Link className="block" href="/#sale">
-                Flash Deals
-              </Link>
+            <div className="wrap mt-8 border-t pt-5 text-xs text-subtle">
+              K-OkkA Marketplace · Jakarta, Indonesia
             </div>
-            <div className="space-y-3">
-              <b>MERCHANT TOOLS</b>
-              <Link className="block" href="/admin">
-                Merchant Dashboard
-              </Link>
-            </div>
-          </div>
-        </footer>
+          </footer>
+        )}
         <nav className="fixed inset-x-0 bottom-0 z-30 flex justify-around bg-white py-3 text-[10px] font-semibold text-ink shadow-[0_-2px_12px_#0001] md:hidden [&>*]:grid [&>*]:justify-items-center [&>*]:gap-1">
           <Link
             href="/"
@@ -286,7 +361,19 @@ export default function Store({ children }: { children: React.ReactNode }) {
             className="grid gap-3 [&>*]:rounded-lg [&>*]:bg-surface-low [&>*]:p-4 [&>*]:text-left"
             onClick={() => modal.current?.close()}
           >
-            {panel === "Kategori" ? (
+            {panel === "Wishlist" ? (
+              shop.favorites.length ? (
+                products
+                  .filter((p) => shop.favorites.includes(p.image))
+                  .map((p) => (
+                    <Link href={`/product/${p.image}`} key={p.image}>
+                      {p.name}
+                    </Link>
+                  ))
+              ) : (
+                <p>Belum ada produk favorit.</p>
+              )
+            ) : panel === "Kategori" ? (
               products.map((p) => (
                 <button key={p.image} onClick={() => filter(p.name)}>
                   {p.name}
@@ -305,6 +392,14 @@ export default function Store({ children }: { children: React.ReactNode }) {
             ) : (
               <>
                 <Link href="/orders/KO-1024">Pesanan Saya</Link>
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    show("Wishlist");
+                  }}
+                >
+                  Wishlist
+                </button>
                 <Link href="/admin">Dashboard Admin</Link>
                 <Link href="/chat">Chat & Pesan</Link>
               </>
