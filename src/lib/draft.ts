@@ -1,11 +1,11 @@
 "use client";
 import { useSyncExternalStore, type SetStateAction } from "react";
 function subscribe(fn: () => void) {
-  window.addEventListener("demo", fn);
-  return () => window.removeEventListener("demo", fn);
+  window.addEventListener("draft", fn);
+  return () => window.removeEventListener("draft", fn);
 }
-// Session scoped so that navigation and reloads keep the same demo.
-export function useDemo<T>(name: string, initial: T) {
+// Session scoped so that navigation and reloads keep the same draft.
+export function useDraft<T>(name: string, initial: T) {
   const key = "kokka:" + name;
   const read = () => sessionStorage.getItem(key);
   const raw = useSyncExternalStore(subscribe, read, () => null);
@@ -17,17 +17,7 @@ export function useDemo<T>(name: string, initial: T) {
         : next;
     if (value === undefined) sessionStorage.removeItem(key);
     else sessionStorage.setItem(key, JSON.stringify(value));
-    window.dispatchEvent(new Event("demo"));
+    window.dispatchEvent(new Event("draft"));
   }
   return [parse(raw), update] as const;
-}
-export function useProfile() {
-  return useDemo("profile", {
-    name: "Alex W.",
-    email: "alex@example.com",
-    phone: "081200001024",
-  });
-}
-export function useInventory() {
-  return useDemo<Record<string, number>>("stock", {});
 }

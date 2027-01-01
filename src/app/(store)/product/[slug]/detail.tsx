@@ -1,7 +1,10 @@
 "use client";
+import { Photo } from "@/components/photo";
+import { useRouter } from "next/navigation";
+import { useMarket } from "@/components/market";
 import Image from "next/image";
 import Link from "next/link";
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import {
   Star,
   Zoom,
@@ -16,9 +19,34 @@ import {
   ShieldCheck,
   MessageCircle,
 } from "@/components/icons";
-import { products, rupiah } from "@/lib/catalog";
-import { useShop } from "../../shop";
-export default function Detail({ p }: { p: (typeof products)[number] }) {
+import { rupiah } from "@/lib/catalog";
+import { useShop, type Listing } from "../../shop";
+export default function Detail({ slug }: { slug: string }) {
+  const { products } = useShop();
+  const p = products.find((p) => p.id === slug);
+  return p ? (
+    <Item p={p} />
+  ) : (
+    <main className="desk">
+      <Link href="/products">Produk tidak tersedia · Kembali ke katalog</Link>
+    </main>
+  );
+}
+function Item({ p }: { p: Listing }) {
+  const router = useRouter();
+  const { user } = useMarket();
+  useEffect(() => {
+    if (user?.id)
+      void fetch("/api/market", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "view", id: p.id }),
+      });
+  }, [p.id, user?.id]);
+  const [choice, pick] = useState(0);
+  const v = p.variants[choice] ?? p.variants[0];
+  const price = v.price;
+
   const [photo, setPhoto] = useState(p.photo);
   const [qty, setQty] = useState(1);
   const zoom = useRef<HTMLDialogElement>(null);
@@ -26,7 +54,7 @@ export default function Detail({ p }: { p: (typeof products)[number] }) {
   const { setChatProduct, change, stock, cart, favorite, favorites, filter } =
     useShop();
   const [added, setAdded] = useState(false);
-  const available = (stock[p.image] ?? 99) - (cart[p.image] || 0);
+  const available = (stock[v.id] ?? 99) - (cart[v.id] || 0);
   return (
     <main className="wrap space-y-6 py-6">
       <div className="row muted">
@@ -65,7 +93,7 @@ export default function Detail({ p }: { p: (typeof products)[number] }) {
             onClick={() => zoom.current?.showModal()}
           >
             <span className="mini absolute top-3 left-3 bg-secondary text-white">
-              HEMAT 20%
+              {p.label}
             </span>
             <Zoom className="absolute right-4 bottom-4 size-10 rounded-full bg-white p-2" />
             <Image
@@ -92,23 +120,25 @@ export default function Detail({ p }: { p: (typeof products)[number] }) {
             />
           </dialog>
           <div className="mt-3 grid grid-cols-6 gap-2">
-            {products.slice(0, 6).map((q) => (
-              <button
-                key={q.image}
-                onClick={() => setPhoto(q.image)}
-                className={
-                  photo === q.image ? "rounded-lg ring-2 ring-primary" : ""
-                }
-              >
-                <Image
-                  className="rounded-lg"
-                  src={`/images/${q.image}.webp`}
-                  width={100}
-                  height={100}
-                  alt={q.image}
-                />
-              </button>
-            ))}
+            {[...new Set([p.photo, ...p.photos])]
+              .map((photo) => ({ photo }))
+              .map((q) => (
+                <button
+                  key={q.photo}
+                  onClick={() => setPhoto(q.photo)}
+                  className={
+                    photo === q.photo ? "rounded-lg ring-2 ring-primary" : ""
+                  }
+                >
+                  <Image
+                    className="rounded-lg"
+                    src={`/images/${q.photo}.webp`}
+                    width={100}
+                    height={100}
+                    alt={q.photo}
+                  />
+                </button>
+              ))}
           </div>
           <div className="row mt-5 rounded-xl bg-surface-low p-4">
             <button
@@ -142,57 +172,38 @@ export default function Detail({ p }: { p: (typeof products)[number] }) {
           </h1>
           <a href="#reviews" className="line">
             <Star className="size-4 text-promo" />
-            4.9 | 2 ulasan | {p.sold} terjual
+            {p.rating} | {p.reviews.length} ulasan | {p.sold} terjual
           </a>
           <div className="panel bg-surface-low">
             <div className="row">
               <b className="text-[32px] leading-10 text-primary">
-                {rupiah(p.price)}
+                {rupiah(price)}
               </b>
-              <span className="text-secondary">
-                -20% <s>{rupiah(p.price * 1.25)}</s>
-              </span>
+              <span className="text-secondary">Stok {stock[v.id]}</span>
             </div>
-            <p className="mt-3">
-              Harga grosir mulai 10 bungkus ·{" "}
-              <Link href="/product/promo" className="font-bold text-primary">
-                Lihat paket
-              </Link>
-            </p>
           </div>
           <div>
             <h2 className="line mb-2 font-bold">
-              <Tags className="text-secondary" />
+              <Tags />
               Harga Grosir
             </h2>
-            <div className="grid grid-cols-3 gap-2">
-              {products
-                .filter((q) => [5, 10, 20].includes(q.units))
-                .map((q) => (
-                  <Link
-                    key={q.image}
-                    className="grid rounded-lg bg-surface-mid p-3 text-xs"
-                    href={`/product/${q.image}`}
-                  >
-                    {q.units} bungkus
-                    <b className="mt-1 text-primary">
-                      {rupiah(q.price / q.units)}
-                    </b>
-                    per bungkus
-                  </Link>
-                ))}
-            </div>
+            {v.wholesale
+              ? rupiah(v.wholesale) + " per paket mulai 10 paket"
+              : "Harga satuan berlaku untuk semua jumlah"}
           </div>
-          <b>Pilihan paket</b>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {products.map((q) => (
-              <Link
-                href={`/product/${q.image}`}
-                key={q.image}
-                className={`rounded-lg border px-3 py-2 ${p.image === q.image ? "border-brand bg-white text-primary ring-1 ring-brand" : "border-transparent bg-surface-mid"}`}
+          <div className="line flex-wrap">
+            {p.variants.map((variant, i) => (
+              <button
+                key={variant.id}
+                className="chip"
+                aria-pressed={choice === i}
+                onClick={() => {
+                  pick(i);
+                  setQty(1);
+                }}
               >
-                {q.units} bungkus
-              </Link>
+                {variant.name}
+              </button>
             ))}
           </div>
           <div className="line">
@@ -216,7 +227,10 @@ export default function Detail({ p }: { p: (typeof products)[number] }) {
                 +
               </button>
             </div>
-            <b>Subtotal {rupiah(qty * p.price)}</b>
+            <b>
+              Subtotal{" "}
+              {rupiah(qty * (qty >= 10 && v.wholesale ? v.wholesale : price))}
+            </b>
           </div>
           <div className="flex flex-wrap gap-2">
             <Link
@@ -231,14 +245,29 @@ export default function Detail({ p }: { p: (typeof products)[number] }) {
               className="outline-btn flex-1 border border-primary"
               disabled={qty > available}
               onClick={() => {
-                change(p.image, qty);
+                change(v.id, qty);
                 setAdded(true);
               }}
             >
               <ShoppingCart />
-              {stock[p.image] === 0 ? "Stok habis" : "Tambah ke Keranjang"}
+              {stock[v.id] === 0 ? "Stok habis" : "Tambah ke Keranjang"}
             </button>
-            <Link href="/cart" className="action flex-1">
+            <button
+              className="action flex-1"
+              disabled={qty > available}
+              onClick={async () => {
+                if ((await change(v.id, qty)) === false) return;
+                sessionStorage.setItem(
+                  "kokka:excluded",
+                  JSON.stringify(Object.keys(cart).filter((id) => id !== v.id)),
+                );
+                window.dispatchEvent(new Event("draft"));
+                router.push(user ? "/checkout" : "/cart");
+              }}
+            >
+              Beli langsung
+            </button>
+            <Link href="/cart" className="outline-btn flex-1">
               Lihat Keranjang
             </Link>
           </div>
@@ -253,79 +282,30 @@ export default function Detail({ p }: { p: (typeof products)[number] }) {
       </section>
       <section className="panel space-y-4">
         <h2 className="heading">Deskripsi Produk</h2>
-        <p>
-          Bolu pisang lembut dengan taburan cokelat. Nikmati bersama teh atau
-          kopi, untuk sarapan maupun camilan sore.
-        </p>
-        <Image
-          src="/images/piknik.webp"
-          alt="Bolu pisang untuk piknik"
-          width={800}
-          height={800}
-          className="h-64 w-full rounded-xl object-cover"
-        />
-      </section>
-      {[
-        [
-          "Spesifikasi Detail Produk",
-          "Rasa pisang dan cokelat · Kemasan individual · Kategori kue dan bolu",
-        ],
-        ["Metode Pengiriman & Ekspedisi", "Reguler 2–3 hari · Ekspres 1 hari"],
-        ["Ulasan & Penilaian Pembeli", "★ 4.9 / 5"],
-      ].map(([h, t], i) => (
-        <section
-          key={h}
-          id={i === 2 ? "reviews" : undefined}
-          className="panel space-y-4"
+        <p>{p.description}</p>
+        <Link
+          href={
+            "/help/tickets?subject=" + encodeURIComponent("Produk · " + p.id)
+          }
         >
-          <h2 className="heading">{h}</h2>
-          {i === 0 ? (
-            <dl className="grid grid-cols-2 gap-3 rounded-xl bg-surface-low p-4">
-              <dt>Produk</dt>
-              <dd>{p.name}</dd>
-              <dt>Isi paket</dt>
-              <dd>{p.units} bungkus</dd>
-              <dt>Rasa</dt>
-              <dd>Pisang cokelat</dd>
-              <dt>Penjual</dt>
-              <dd>{p.store.name}</dd>
-            </dl>
-          ) : i === 1 ? (
-            <div className="row rounded-xl bg-surface-low p-4">
-              <Truck />
-              {t}
-              <Link
-                href="/chat"
-                onClick={() => setChatProduct(p.image)}
-                className="text-primary"
-              >
-                Tanya penjual
-              </Link>
-            </div>
-          ) : (
-            <div className="rounded-xl bg-surface-low p-5 text-2xl font-bold text-primary">
-              {t}
-            </div>
-          )}
-          {i === 2 &&
-            [
-              "Tekstur lembut, pas untuk sarapan.",
-              "Anak-anak suka taburan cokelatnya.",
-            ].map((r, n) => (
-              <div key={r} className="space-y-2 border-t pt-4">
-                <b>{n ? "Dewi" : "Rina"} · ★★★★★</b>
-                <p>{r}</p>
-                <Image
-                  width={100}
-                  height={100}
-                  alt="Foto ulasan"
-                  src={n ? "/images/sarapan.webp" : "/images/cokelat.webp"}
-                  className="rounded-lg"
-                />
-              </div>
-            ))}
-        </section>
-      ))}
+          Laporkan produk
+        </Link>
+        <p>
+          {p.weight} gram · {p.store.name}
+        </p>
+      </section>
+      <section className="panel space-y-4" id="reviews">
+        <h2 className="heading">Ulasan pembeli</h2>
+        {!p.reviews.length && <p>Belum ada ulasan</p>}
+        {p.reviews.map((r) => (
+          <div key={r.id} className="border-t pt-3">
+            <b className="text-promo">{"★".repeat(r.rating)}</b>
+            <p>{r.text}</p>
+            <Photo id={r.photo} />
+            {r.reply && <p className="notice">{r.reply}</p>}
+          </div>
+        ))}
+      </section>
     </main>
   );
 }

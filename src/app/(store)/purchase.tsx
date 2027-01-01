@@ -1,327 +1,302 @@
 "use client";
-import { useHistory } from "./history";
-import { useDemo } from "@/lib/demo";
-import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
+import { useMarket } from "@/components/market";
+import { rupiah } from "@/lib/catalog";
+import { useShop } from "./shop";
 import {
-  Heart,
-  HeartFilled,
-  MessageCircle,
-  Ticket,
-  Lock,
+  Store,
+  Trash2,
   Truck,
   MapPin,
-  Wallet,
-  Trash2,
-  ShieldCheck,
+  Heart,
+  Ticket,
 } from "@/components/icons";
-import { ProductCard } from "./product-card";
-import { products, rupiah, merchants } from "@/lib/catalog";
-import { useShop, type Order } from "./shop";
-
-export function Summary({ order }: { order: Order }) {
-  const subtotal = products.reduce(
-    (sum, p) => sum + (order.items[p.image] || 0) * p.price,
-    0,
-  );
-  return (
-    <div className="space-y-4">
-      <div className="row">
-        Subtotal produk <b>{rupiah(subtotal * 1.25)}</b>
-      </div>
-      <div className="row text-secondary">
-        Diskon langsung <b>−{rupiah(subtotal * 0.25)}</b>
-      </div>
-      <div className="row">
-        Ongkos kirim <b>{rupiah(order.fee)}</b>
-      </div>
-      <div className="row text-primary">
-        Diskon voucher <b>−{rupiah(order.discount)}</b>
-      </div>
-      <div className="row rounded-xl bg-surface-low p-4 text-lg font-bold text-primary">
-        Total{" "}
-        <strong className="text-primary">
-          {rupiah(subtotal + order.fee - order.discount)}
-        </strong>
-      </div>
-    </div>
-  );
-}
+import { useDraft } from "@/lib/draft";
+type Delivery = { shipping: string; voucher: string; notes: string };
 export default function Purchase({ checkout = false }: { checkout?: boolean }) {
+  const { user, run, vouchers, local, sandbox, say } = useMarket();
   const {
-    setChatProduct,
-    favorites,
-    favorite,
-    setFavorites,
-    selected,
-    setSelected,
     cart,
+    products,
+    merchants,
+    login,
     change,
     coupon,
-    setCoupon,
-    show,
-    address,
-    stock,
-    signed,
-    profile,
-
-    setCart,
+    favorite,
+    favorites,
   } = useShop();
-  const [notes, setNotes] = useDemo<Record<string, string>>("notes", {});
-  const methods = [
-    ["Instant / QRIS", "QRIS"],
-    ["Virtual Account Bank", "BCA Virtual Account", "Mandiri Virtual Account"],
-    ["E-Wallet", "GoPay", "OVO"],
-    ["Saldo Toko", "Saldo Toko"],
-    ["COD", "Bayar di Tempat"],
-  ];
-  const [method, setMethod] = useDemo("method", 0);
-  const [shipping, setShipping] = useDemo("delivery", "Reguler");
-  const [payment, setPayment] = useDemo("methodName", "QRIS");
-  const [error, setError] = useState("");
-  const [excluded, setExcluded] = useState<string[]>([]);
-  const [, setNext] = useDemo("continue", "/account");
-  const { place } = useHistory();
   const router = useRouter();
-  const lines = products.filter(
-    (p) => cart[p.image] && (!checkout || selected.includes(p.image)),
+  const [excluded, setExcluded] = useDraft<string[]>("excluded", []);
+  const [choices, choose] = useDraft<Record<string, Delivery>>(
+    "delivery-v2",
+    {},
   );
-  const items = Object.fromEntries(
-    lines
-      .filter((p) => !excluded.includes(p.image))
-      .map((p) => [p.image, cart[p.image]]),
-  );
-  const subtotal = lines.reduce(
-    (sum, p) => sum + (items[p.image] || 0) * p.price,
-    0,
-  );
-  const order = {
-    items,
-    notes,
-    fee: subtotal && shipping === "Reguler" ? 12000 : subtotal ? 24000 : 0,
-    shipping,
-    address,
-    payment,
-    discount: coupon ? subtotal / 10 : 0,
-  };
-  const invalid = lines.some((p) => items[p.image] > (stock[p.image] ?? 99));
-  function proceed() {
-    if (!checkout) {
-      setSelected(Object.keys(items));
-      router.push("/checkout");
+  const [busy, setBusy] = useState(false);
+  const [quotes, setQuotes] = useState<
+    Record<string, { shipping: string; fee: number }[]>
+  >({});
+  async function quote() {
+    const res = await fetch("/api/rates", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        items: selected.map((r) => r.v.id),
+        address: address?.id,
+      }),
+    });
+    if (!res.ok) {
+      say("Periksa kode pos toko dan penerima.");
       return;
     }
-    if (!signed) {
-      setNext("/checkout");
-      router.push("/login");
-      return;
-    }
-    const id = place(order, profile.name);
-    setNotes({});
-    setCart(
+    const options = await res.json();
+    setQuotes(options);
+    choose(
       Object.fromEntries(
-        Object.entries(cart).filter(([id]) => !selected.includes(id)),
+        groups.map(({ m, d }) => [
+          m.id,
+          { ...d, shipping: options[m.id]?.[0]?.shipping ?? "" },
+        ]),
       ),
     );
-    setCoupon(false);
-    router.push(
-      (payment === "Bayar di Tempat" ? "/orders/" : "/payment/") + id,
+  }
+  const request = useRef("");
+  const address = user?.addresses[0];
+  const rows = products.flatMap((p) =>
+    p.variants
+      .filter((v) => cart[v.id])
+      .map((v) => ({
+        p,
+        v,
+        qty: cart[v.id],
+        price: cart[v.id] >= 10 && v.wholesale ? v.wholesale : v.price,
+      })),
+  );
+  const invalid = Object.keys(cart).filter(
+    (id) => cart[id] && !rows.find((r) => r.v.id === id),
+  );
+  const selected = rows.filter((r) => !excluded.includes(r.v.id));
+  const delivery: Record<string, Delivery> = {};
+  const groups = merchants.flatMap((m) => {
+    const lines = (checkout ? selected : rows).filter(
+      (r) => r.p.storeId === m.id,
     );
+    if (!lines.length) return [];
+    const items = selected.filter((r) => r.p.storeId === m.id);
+    const subtotal = items.reduce((n, r) => n + r.price * r.qty, 0);
+    const weight = items.reduce((n, r) => n + r.p.weight * r.qty, 0);
+    const options = vouchers.filter(
+      (v) =>
+        v.active &&
+        v.quota > 0 &&
+        (!v.storeId || v.storeId === m.id) &&
+        v.minimum <= subtotal,
+    );
+    const d = choices[m.id] ?? {
+      shipping: "Reguler",
+      voucher: coupon,
+      notes: "",
+    };
+    const voucher = options.find((v) => v.code === d.voucher);
+    delivery[m.id] = { ...d, voucher: voucher?.code ?? "" };
+    const fee = sandbox
+      ? (quotes[m.id]?.find((q) => q.shipping === d.shipping)?.fee ?? 0)
+      : Math.ceil(weight / 1000) * (d.shipping === "Reguler" ? 12000 : 24000);
+    return [
+      {
+        m,
+        lines,
+        d,
+        options,
+        subtotal,
+        fee,
+        discount: Math.floor((subtotal * (voucher?.discount ?? 0)) / 100),
+      },
+    ];
+  });
+  const subtotal = groups.reduce((n, g) => n + g.subtotal, 0);
+  const fee = groups.reduce((n, g) => n + g.fee, 0);
+  const discount = groups.reduce((n, g) => n + g.discount, 0);
+  const expected = subtotal + fee - discount;
+  const invalidStock = selected.some(
+    (r) => r.qty > r.v.stock || r.p.store.vacation,
+  );
+  function select(ids: string[], yes: boolean) {
+    setExcluded(
+      yes
+        ? excluded.filter((x) => !ids.includes(x))
+        : [...new Set([...excluded, ...ids])],
+    );
+  }
+  async function proceed() {
+    if (!user) return login();
+    if (!checkout) return router.push("/checkout");
+    if (!address) return router.push("/account/addresses");
+    setBusy(true);
+    request.current ||= crypto.randomUUID();
+    const id = await run(
+      "checkout",
+      {
+        items: selected.map((r) => r.v.id),
+        address: address.id,
+        delivery,
+        expected,
+        requestKey: request.current,
+      },
+      "Pesanan dibuat",
+    );
+    if (id) {
+      setExcluded([]);
+      choose({});
+      router.push("/payment/" + id);
+    } else setBusy(false);
   }
   return (
     <main className="wrap py-6">
-      <Link className="text-primary" href={checkout ? "/cart" : "/"}>
-        ← Kembali ke {checkout ? "Keranjang" : "Beranda"}
+      <Link className="text-primary" href={checkout ? "/cart" : "/products"}>
+        ← {checkout ? "Kembali ke keranjang" : "Lanjut belanja"}
       </Link>
-      <h1 className="mt-4 text-[26px] leading-[34px] tracking-[-0.02em] font-bold md:text-[32px] md:leading-10">
+      <h1 className="mt-4 text-2xl font-extrabold md:text-3xl">
         {checkout ? "Pengiriman dan Pembayaran" : "Keranjang Belanja"}
       </h1>
-      {!lines.length ? (
-        <div className="panel mt-6">
-          Belum ada produk.{" "}
-          <Link href="/" className="text-primary">
-            Mulai belanja
+      {invalid.map((id) => (
+        <button
+          key={id}
+          className="outline-btn mt-4"
+          onClick={() => change(id, -99)}
+        >
+          Produk tidak tersedia · Hapus
+        </button>
+      ))}
+      {!groups.length ? (
+        <div className="panel mt-5">
+          Belum ada produk dipilih.{" "}
+          <Link className="text-primary" href="/products">
+            Jelajahi produk
           </Link>
         </div>
       ) : (
         <div className="steps">
           <div className="min-w-0 space-y-5">
             {checkout ? (
-              <section className="panel space-y-4">
-                <h2 className="line heading">
-                  <MapPin />
-                  Alamat Pengiriman
+              <section className="panel space-y-3">
+                <h2 className="heading line">
+                  <MapPin /> Alamat pengiriman
                 </h2>
                 <b>
-                  {profile.name} · {profile.phone}
+                  {user?.name} · {user?.phone}
                 </b>
-                <p className="mt-2">{address}</p>
-                <button
-                  className="outline-btn"
-                  onClick={() => show("Alamat pengiriman")}
-                >
-                  Pilih Alamat Lain
-                </button>
+                <p>{address?.detail ?? "Belum ada alamat"}</p>
+                <Link href="/account/addresses" className="outline-btn">
+                  Kelola alamat
+                </Link>
               </section>
             ) : (
-              <div className="panel row">
-                <label className="line">
-                  <input
-                    type="checkbox"
-                    checked={lines.every((p) => items[p.image])}
-                    onChange={(e) =>
-                      setExcluded(
-                        e.target.checked ? [] : lines.map((p) => p.image),
-                      )
-                    }
-                  />
-                  Pilih Semua ({lines.length} barang)
-                </label>
-                <div className="line flex-wrap text-xs">
-                  <button
-                    className="line text-destructive"
-                    disabled={!subtotal || invalid}
-                    onClick={() =>
-                      setCart(
-                        Object.fromEntries(
-                          Object.entries(cart).filter(([k]) => !items[k]),
-                        ),
-                      )
-                    }
-                  >
-                    <Trash2 /> Hapus pilihan
-                  </button>
-                  <button
-                    className="line text-primary"
-                    disabled={!subtotal || invalid}
-                    onClick={() => {
-                      setFavorites([
-                        ...new Set([...favorites, ...Object.keys(items)]),
-                      ]);
-                      setCart(
-                        Object.fromEntries(
-                          Object.entries(cart).filter(([k]) => !items[k]),
-                        ),
-                      );
-                      show("Wishlist");
-                    }}
-                  >
-                    <Heart /> Pindahkan ke Wishlist
-                  </button>
-                </div>
-              </div>
+              <label className="panel line">
+                <input
+                  type="checkbox"
+                  checked={selected.length === rows.length}
+                  onChange={(e) =>
+                    select(
+                      rows.map((r) => r.v.id),
+                      e.target.checked,
+                    )
+                  }
+                />
+                Pilih semua ({rows.length})
+              </label>
             )}
-            {merchants.map((merchant, index) => {
-              const group = lines.filter((p) => p.merchant === index);
-              if (!group.length) return null;
+            {groups.map(({ m, lines, d, options, subtotal, fee, discount }) => {
+              const edit = (patch: Partial<Delivery>) =>
+                choose({ ...choices, [m.id]: { ...d, ...patch } });
               return (
-                <section
-                  key={merchant.name}
-                  className="panel overflow-hidden space-y-4"
-                >
-                  <div className="row -mx-4 -mt-4 bg-surface-low p-4 md:-mx-6 md:-mt-6 md:px-6">
-                    <div>
-                      <h2 className="line flex-wrap font-bold">
-                        <ShieldCheck className="text-primary" />
-                        {merchant.name}
-                        {merchant.official && (
-                          <span className="mini bg-primary text-white">
-                            Official Store
-                          </span>
-                        )}
-                      </h2>
-                      <p className="muted mt-1">
-                        {merchant.city} · {group.length} produk
-                      </p>
-                    </div>
-                    <Link
-                      className="chip bg-white text-primary"
-                      href="/chat"
-                      onClick={() => setChatProduct(group[0].image)}
-                    >
-                      <MessageCircle />
-                      Chat Penjual
-                    </Link>
-                  </div>
-                  {group.map((p) => (
-                    <div
-                      key={p.image}
-                      className="flex items-start gap-3 border-t py-5"
-                    >
+                <section key={m.id} className="panel space-y-4">
+                  <div className="row">
+                    <div className="line">
                       {!checkout && (
                         <input
-                          aria-label={p.name}
+                          aria-label={"Pilih " + m.name}
                           type="checkbox"
-                          checked={!!items[p.image]}
+                          checked={lines.every(
+                            (r) => !excluded.includes(r.v.id),
+                          )}
                           onChange={(e) =>
-                            setExcluded(
-                              e.target.checked
-                                ? excluded.filter((id) => id !== p.image)
-                                : [...excluded, p.image],
+                            select(
+                              lines.map((r) => r.v.id),
+                              e.target.checked,
                             )
                           }
                         />
                       )}
+                      <Store />
+                      <Link className="font-bold" href={"/store/" + m.id}>
+                        {m.name}
+                      </Link>
+                    </div>
+                    <span className="muted">{m.city}</span>
+                  </div>
+                  {lines.map(({ v, p, qty, price }) => (
+                    <div className="line border-t pt-4" key={v.id}>
+                      {!checkout && (
+                        <input
+                          aria-label={p.name}
+                          type="checkbox"
+                          checked={!excluded.includes(v.id)}
+                          onChange={(e) => select([v.id], e.target.checked)}
+                        />
+                      )}
                       <Image
-                        width={112}
-                        height={112}
-                        src={`/images/${p.photo}.webp`}
-                        alt={p.name}
-                        className="w-16 rounded-lg md:w-28"
+                        src={"/images/" + p.photo + ".webp"}
+                        width={74}
+                        height={74}
+                        className="rounded-lg"
+                        alt=""
                       />
-                      <div className="min-w-0 flex-1 space-y-3">
-                        <Link
-                          className="font-bold"
-                          href={`/product/${p.image}`}
-                        >
+                      <div className="flex-1 space-y-2">
+                        <Link href={"/product/" + p.id} className="font-bold">
                           {p.name}
                         </Link>
                         <p className="muted">
-                          Pisang cokelat · {cart[p.image]} paket
+                          {v.name} · {rupiah(price)} × {qty}
                         </p>
                         <div className="row">
-                          <b className="text-base text-primary">
-                            {rupiah(cart[p.image] * p.price)}
-                          </b>
+                          <b className="text-primary">{rupiah(qty * price)}</b>
                           {!checkout && (
                             <div className="line">
                               <button
                                 aria-label="Favorit"
-                                className="text-primary"
-                                aria-pressed={favorites.includes(p.image)}
-                                onClick={() => favorite(p.image)}
+                                className={
+                                  favorites.includes(p.id)
+                                    ? "text-destructive"
+                                    : ""
+                                }
+                                onClick={() => favorite(p.id)}
                               >
-                                {favorites.includes(p.image) ? (
-                                  <HeartFilled />
-                                ) : (
-                                  <Heart />
-                                )}
+                                <Heart />
                               </button>
                               <button
                                 aria-label="Hapus"
                                 onClick={() => {
-                                  if (confirm("Hapus produk dari keranjang?"))
-                                    change(p.image, -99);
+                                  if (confirm("Hapus dari keranjang?"))
+                                    change(v.id, -99);
                                 }}
                               >
                                 <Trash2 />
                               </button>
                               <button
-                                className="field"
-                                disabled={cart[p.image] === 1}
-                                onClick={() => change(p.image, -1)}
+                                className="chip"
+                                disabled={qty <= 1}
+                                onClick={() => change(v.id, -1)}
                               >
                                 −
                               </button>
-                              {cart[p.image]}
+                              {qty}
                               <button
-                                className="field"
-                                disabled={
-                                  cart[p.image] >= (stock[p.image] ?? 99)
-                                }
-                                onClick={() => change(p.image, 1)}
+                                className="chip"
+                                disabled={qty >= v.stock || qty >= 99}
+                                onClick={() => change(v.id, 1)}
                               >
                                 +
                               </button>
@@ -331,176 +306,113 @@ export default function Purchase({ checkout = false }: { checkout?: boolean }) {
                       </div>
                     </div>
                   ))}
-                  <button
-                    className="row w-full rounded-lg bg-mint/25 p-3 text-xs font-semibold text-primary"
-                    onClick={() => setCoupon(!coupon)}
-                  >
-                    <span className="line">
-                      <Ticket />
-                      Voucher HEMAT10 · Diskon 10%
-                    </span>
-                    {coupon ? "Lepas voucher" : "Gunakan voucher"}
-                  </button>
                   {checkout && (
-                    <label className="grid gap-2 rounded-lg bg-surface-low p-3 text-xs font-bold">
-                      Catatan untuk penjual
-                      <input
-                        maxLength={180}
-                        className="field bg-white font-normal"
-                        value={notes[merchant.name] || ""}
-                        onChange={(e) =>
-                          setNotes({
-                            ...notes,
-                            [merchant.name]: e.target.value,
-                          })
-                        }
-                        placeholder="Tuliskan catatan (opsional)"
-                      />
-                    </label>
+                    <div className="form-stack">
+                      <label>
+                        <span className="line">
+                          <Truck /> Pengiriman dari {m.city}
+                        </span>
+                        <select
+                          className="field"
+                          value={d.shipping}
+                          onChange={(e) => edit({ shipping: e.target.value })}
+                        >
+                          {sandbox ? (
+                            quotes[m.id]?.map((q) => (
+                              <option key={q.shipping} value={q.shipping}>
+                                {q.shipping} · {rupiah(q.fee)}
+                              </option>
+                            ))
+                          ) : (
+                            <>
+                              <option>Reguler</option>
+                              <option>Ekspres</option>
+                            </>
+                          )}
+                        </select>
+                      </label>
+                      <label>
+                        Catatan untuk penjual
+                        <input
+                          className="field"
+                          value={d.notes}
+                          maxLength={180}
+                          onChange={(e) => edit({ notes: e.target.value })}
+                        />
+                      </label>
+                    </div>
                   )}
+                  <label className="line rounded-xl bg-mint/20 p-3">
+                    <Ticket />
+                    Voucher
+                    <select
+                      className="field ml-auto bg-white"
+                      value={delivery[m.id].voucher}
+                      onChange={(e) => edit({ voucher: e.target.value })}
+                    >
+                      <option value="">Tanpa voucher</option>
+                      {options.map((v) => (
+                        <option key={v.code} value={v.code}>
+                          {v.code} · {v.discount}%
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <div className="row text-xs">
+                    <span>Ongkir {rupiah(fee)}</span>
+                    <b>Total toko {rupiah(subtotal + fee - discount)}</b>
+                  </div>
                 </section>
               );
             })}
-            {checkout ? (
-              <>
-                <section className="panel space-y-4">
-                  <h2 className="line heading">
-                    <Truck />
-                    Pengiriman
-                  </h2>
-                  <p className="muted">Satu tarif demo untuk semua paket</p>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    {["Reguler", "Ekspres"].map((m, i) => (
-                      <label
-                        key={m}
-                        className="field line cursor-pointer has-checked:border-primary has-checked:bg-white"
-                      >
-                        <input
-                          type="radio"
-                          name="shipping"
-                          checked={m === shipping}
-                          onChange={() => setShipping(m)}
-                        />
-                        <span>
-                          {m}
-                          <small className="block">
-                            {i ? "1 hari" : "2–3 hari"}
-                          </small>
-                        </span>
-                        <b className="ml-auto text-primary">
-                          {rupiah(i ? 24000 : 12000)}
-                        </b>
-                      </label>
-                    ))}
-                  </div>
-                </section>
-                <section className="panel space-y-4">
-                  <h2 className="line heading">
-                    <Wallet />
-                    Metode Pembayaran
-                  </h2>
-                  <div className="rail max-w-full gap-2">
-                    {methods.map(([name, first], i) => (
-                      <button
-                        className="chip"
-                        key={name}
-                        aria-pressed={method === i}
-                        onClick={() => {
-                          setMethod(i);
-                          setPayment(first);
-                        }}
-                      >
-                        {name}
-                      </button>
-                    ))}
-                  </div>
-                  {methods[method].slice(1).map((m) => (
-                    <label
-                      key={m}
-                      className="line field cursor-pointer has-checked:border-primary"
-                    >
-                      <input
-                        type="radio"
-                        name="payment"
-                        checked={payment === m}
-                        onChange={() => setPayment(m)}
-                      />
-                      {m}
-                    </label>
-                  ))}
-                  <p className="muted">
-                    Pilihan hanya untuk simulasi. Tidak ada dana yang ditagih.
-                  </p>
-                </section>
-              </>
-            ) : (
-              <section className="space-y-3">
-                <h2 className="heading">Sering Dibeli Bersama</h2>
-                <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-                  {products
-                    .filter((p) => !cart[p.image])
-                    .slice(0, 3)
-                    .map((p) => (
-                      <ProductCard key={p.image} p={p} />
-                    ))}
-                </div>
-              </section>
-            )}
           </div>
-          <aside className="panel h-fit space-y-5 lg:sticky lg:top-24">
-            <h2 className="heading">
-              {checkout ? "Ringkasan Pembayaran" : "Ringkasan Belanja"}
-            </h2>
-            {coupon ? (
-              <button onClick={() => setCoupon(false)} className="text-primary">
-                HEMAT10 diterapkan ×
+          <section className="panel space-y-5 md:sticky md:top-24">
+            <h2 className="heading">Ringkasan belanja</h2>
+            <div className="row">
+              Subtotal produk<b>{rupiah(subtotal)}</b>
+            </div>
+            <div className="row">
+              Ongkos kirim<b>{rupiah(fee)}</b>
+            </div>
+            <div className="row">
+              Diskon voucher<b>−{rupiah(discount)}</b>
+            </div>
+            <div className="row border-t pt-4 font-bold">
+              Total pembayaran
+              <b className="text-xl text-primary">{rupiah(expected)}</b>
+            </div>
+            {sandbox && checkout && address && (
+              <button className="outline-btn" onClick={quote}>
+                Cek ongkir
               </button>
-            ) : (
-              <form
-                className="line"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (
-                    String(new FormData(e.currentTarget).get("code"))
-                      .trim()
-                      .toUpperCase() === "HEMAT10"
-                  ) {
-                    setCoupon(true);
-                    setError("");
-                  } else setError("Kode tidak berlaku");
-                }}
-              >
-                <input
-                  aria-label="Voucher"
-                  className="field flex-1"
-                  placeholder="HEMAT10"
-                  name="code"
-                />
-                <button className="outline-btn">Pakai</button>
-              </form>
             )}
-            {!coupon && error && <p role="alert">{error}</p>}
-            <Summary order={order} />
-            {invalid && (
-              <p role="alert" className="text-destructive">
-                Stok tidak cukup. Perbarui keranjang.
-              </p>
+            {invalidStock && (
+              <p role="alert">Stok kurang atau toko sedang libur.</p>
             )}
             <button
+              disabled={
+                !subtotal ||
+                busy ||
+                invalidStock ||
+                !!(sandbox && checkout && address && groups.some((g) => !g.fee))
+              }
               className="action w-full"
-              disabled={!subtotal || invalid}
               onClick={proceed}
             >
-              {checkout
-                ? signed
-                  ? "Buat Pesanan Demo"
-                  : "Masuk untuk memesan"
-                : "Lanjut Checkout"}
+              {!user
+                ? "Masuk untuk checkout"
+                : !checkout
+                  ? "Lanjut Checkout"
+                  : !address
+                    ? "Lengkapi alamat"
+                    : "Buat pesanan"}
             </button>
             <p className="muted">
-              <Lock className="size-4" /> Simulasi tanpa pembayaran nyata.
+              {local
+                ? "Mode lokal · Tarif contoh per kg, pembayaran simulasi"
+                : "Satu pembayaran untuk semua toko"}
             </p>
-          </aside>
+          </section>
         </div>
       )}
     </main>

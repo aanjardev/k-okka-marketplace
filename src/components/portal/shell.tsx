@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+
 import {
+  User,
   Store,
   LayoutDashboard,
   Package,
@@ -17,16 +18,16 @@ import {
   Wallet,
   Calendar,
   Boxes,
-  User,
   Star,
   Truck,
   LayoutGrid,
   Gift,
   Clipboard,
 } from "@/components/icons";
-import { useDemo } from "@/lib/demo";
-import { Dashboard, ProductEditor } from "./dashboard";
-import { Operations } from "./operations";
+import { useMarket, LoginRequired, logout } from "../market";
+import { Dashboard } from "./dashboard";
+import { Tickets } from "../tickets";
+import { Operations, ProductEditor } from "./operations";
 const entries = [
   ["", "Ringkasan", LayoutDashboard, "all"],
   ["profile", "Profil Toko", Store, "seller"],
@@ -34,7 +35,10 @@ const entries = [
   ["categories", "Kategori", LayoutGrid, "admin"],
   ["inventory", "Stok Produk", Boxes, "all"],
   ["orders", "Pesanan Masuk", ShoppingCart, "all"],
-  ["shipping", "Pengiriman", Truck, "seller"],
+  ["shipping", "Pengiriman", Truck, "all"],
+  ["commissions", "Komisi Toko", Wallet, "admin"],
+  ["disputes", "Sengketa", Shield, "admin"],
+  ["performance", "Performa Toko", ChartColumn, "seller"],
   ["merchants", "Verifikasi Merchant", ShieldCheck, "admin"],
   ["customers", "Pelanggan", User, "admin"],
   ["reviews", "Ulasan", Star, "all"],
@@ -42,6 +46,23 @@ const entries = [
   ["chat", "Chat Pembeli", Mail, "seller"],
   ["promotions", "Kupon & Flash Sale", Tags, "admin"],
   ["banners", "Banner Beranda", Gift, "admin"],
+  ["vouchers", "Voucher Toko", Tags, "seller"],
+  ["complaints", "Pusat Resolusi", Clipboard, "seller"],
+  ["notifications", "Notifikasi", Bell, "seller"],
+  ["verification", "Verifikasi Toko", ShieldCheck, "seller"],
+  ["withdrawals", "Pencairan Dana", Wallet, "all"],
+  ["roles", "Hak Akses", Shield, "admin"],
+  ["product-reports", "Laporan Produk", Clipboard, "admin"],
+  ["store-reports", "Laporan Toko", Clipboard, "admin"],
+  ["showcases", "Etalase", LayoutGrid, "seller"],
+  ["bank-accounts", "Rekening", Wallet, "seller"],
+  ["settings", "Pengaturan Toko", Settings, "seller"],
+  ["payments", "Pembayaran", Wallet, "admin"],
+  ["flash-sale", "Flash Sale", Tags, "all"],
+  ["support", "Tiket Bantuan", Mail, "admin"],
+  ["staff", "Staf Toko", User, "seller"],
+  ["finance", "Keuangan", ChartColumn, "admin"],
+  ["content", "Pusat Bantuan", Clipboard, "admin"],
   ["wallet", "Saldo & Penarikan", Wallet, "seller"],
   ["reports", "Laporan Penjualan", ChartColumn, "all"],
   ["settings", "Pengaturan Platform", Settings, "admin"],
@@ -49,13 +70,42 @@ const entries = [
 ] as const;
 export function Portal({ base, path }: { base: string; path: string }) {
   const seller = base === "/seller";
-  const router = useRouter();
-  const [admin, setAdmin] = useDemo("admin", true);
-  const [shop] = useDemo("seller-profile", [
-    "K-OkkA Official",
-    "Jakarta Barat",
-    "Bolu pisang dan camilan",
-  ]);
+  const { user, local } = useMarket();
+  if (!user) return <LoginRequired />;
+  if (seller && user.staff?.store.state === "ACTIVE")
+    return (
+      <main className="desk">
+        <div className="row">
+          <Link href="/">← Beranda</Link>
+          <b>Staf · {user.staff.store.name}</b>
+          <Link href="/seller/orders">Semua pesanan</Link>
+        </div>
+        <Dashboard
+          name={user.name}
+          base={base}
+          path={path.startsWith("orders") ? path : "orders"}
+        />
+      </main>
+    );
+  const admin = user.admin;
+  const shop = user.store;
+  if (seller && !shop && path !== "register")
+    return (
+      <main className="desk">
+        <section className="panel space-y-4">
+          <h1 className="heading">Mulai berjualan di K-OkkA</h1>
+          <Link className="action" href="/seller/register">
+            Buka toko
+          </Link>
+        </section>
+      </main>
+    );
+  if (seller && shop && shop.state !== "ACTIVE" && path !== "profile")
+    return (
+      <main className="desk">
+        <Operations base={base} section="verification" />
+      </main>
+    );
   const [section, id] = path.split("/");
   const title =
     section === "register"
@@ -66,8 +116,18 @@ export function Portal({ base, path }: { base: string; path: string }) {
           : "Edit Produk"
         : section === "orders" && id
           ? "Pesanan #" + id
-          : entries.find(([s]) => s === section)?.[1];
-  const name = seller ? shop[0] : "Budi Santoso";
+          : (entries.find(
+              ([s, , , role]) =>
+                s === section && role !== (seller ? "admin" : "seller"),
+            )?.[1] ??
+            (
+              {
+                returns: "Retur",
+                storefront: "Informasi Toko",
+                promotions: "Promosi Toko",
+              } as Record<string, string>
+            )[section]);
+  const name = seller ? (shop?.name ?? user.name) : user.name;
   if (section === "register")
     return (
       <main className="desk max-w-3xl">
@@ -92,7 +152,7 @@ export function Portal({ base, path }: { base: string; path: string }) {
     return (
       <main className="desk">
         <div className="panel space-y-4">
-          <h1 className="heading">403 · Akses admin berakhir</h1>
+          <h1 className="heading">403 · Akses terbatas untuk admin</h1>
           <Link className="action" href="/admin/login">
             Masuk Admin
           </Link>
@@ -143,15 +203,7 @@ export function Portal({ base, path }: { base: string; path: string }) {
             ),
           )}
         </nav>
-        <button
-          className="line mt-5"
-          onClick={() => {
-            if (confirm("Keluar dari portal demo?")) {
-              if (!seller) setAdmin(false);
-              router.push(seller ? "/" : "/admin/login");
-            }
-          }}
-        >
+        <button className="line mt-5" onClick={logout}>
           <LogOut /> Keluar
         </button>
       </aside>
@@ -161,7 +213,7 @@ export function Portal({ base, path }: { base: string; path: string }) {
             {seller ? "Seller Center" : "Admin Portal"} / {title}
           </b>
           <span className="line text-xs">
-            <Calendar /> Data simulasi
+            <Calendar /> {local ? "Lingkungan lokal" : "K-OkkA"}
           </span>
           <div className="line gap-4">
             <Link aria-label="Pesan" href={seller ? "/seller/chat" : "/chat"}>
@@ -176,19 +228,33 @@ export function Portal({ base, path }: { base: string; path: string }) {
             <Link href={base + (seller ? "/profile" : "/settings")}>
               <b>{name}</b>
               <p className="text-xs">
-                {seller ? "Pemilik toko" : "Super Admin"}
+                {seller
+                  ? "Pemilik toko"
+                  : user.superAdmin
+                    ? "Super Admin"
+                    : "Admin"}
               </p>
             </Link>
           </div>
         </header>
         <main className="space-y-6 p-4 md:p-6">
           {path && <h1 className="text-2xl font-extrabold">{title}</h1>}
-          {!path || section === "orders" || section === "reports" ? (
+          {section === "product-reports" || section === "store-reports" ? (
+            <Tickets
+              admin
+              prefix={section === "product-reports" ? "Produk" : "Toko"}
+            />
+          ) : section === "support" ? (
+            <Tickets admin />
+          ) : !path ||
+            section === "orders" ||
+            section === "reports" ||
+            section === "performance" ? (
             <Dashboard base={base} path={path} name={name} />
           ) : section === "products" && id ? (
             <ProductEditor base={base} id={id} />
           ) : (
-            <Operations base={base} section={section} />
+            <Operations base={base} section={section} detail={id} />
           )}
         </main>
       </div>

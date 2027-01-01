@@ -4,7 +4,7 @@ import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Lock, ArrowRight } from "@/components/icons";
-import { useProfile, useDemo } from "@/lib/demo";
+import { authRequest, useMarket } from "@/components/market";
 const titles: Record<string, string> = {
   login: "Masuk",
   register: "Buat akun",
@@ -16,12 +16,8 @@ const titles: Record<string, string> = {
 };
 export default function Auth({ view: v }: { view: string }) {
   const router = useRouter();
-  const [profile, save] = useProfile();
-  const [, setAdmin] = useDemo("admin", true);
-  const [, sign] = useDemo("signed", false);
-  const [next, setNext] = useDemo("continue", "/account");
-  const [step, setStep] = useDemo("verification", "register");
-  const [email, setEmail] = useDemo("email", profile.email);
+  const { google, local } = useMarket();
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [show, toggle] = useState(false);
   const verify = v === "verify",
@@ -29,10 +25,67 @@ export default function Auth({ view: v }: { view: string }) {
     forgot = v === "forgot-password",
     reset = v === "reset-password",
     admin = v === "admin";
-  function finish() {
-    sign(true);
-    setNext("/account");
-    router.replace(next === "/checkout" ? next : "/account");
+  async function submit(f: FormData) {
+    setError("");
+    setBusy(true);
+    try {
+      const email = String(f.get("email")).trim();
+      const password = String(f.get("pass"));
+      if ((reg || reset) && password !== f.get("repeat"))
+        throw Error("Konfirmasi kata sandi belum cocok.");
+      if (reg) {
+        await authRequest("sign-up/email", {
+          name: f.get("name"),
+          email,
+          password,
+        });
+        sessionStorage.setItem("email", email);
+        router.push("/verify");
+        return;
+      }
+      if (forgot) {
+        await authRequest("email-otp/send-verification-otp", {
+          email,
+          type: "forget-password",
+        });
+        sessionStorage.setItem("email", email);
+        router.push("/reset-password");
+        return;
+      }
+      if (reset || verify) {
+        const email = sessionStorage.getItem("email");
+        if (!email) throw Error("Silakan ulangi dari halaman masuk.");
+        await authRequest(
+          reset ? "email-otp/reset-password" : "email-otp/verify-email",
+          { email, password, otp: f.get("code") },
+        );
+        router.replace("/login");
+        return;
+      }
+      await authRequest("sign-in/email", { email, password });
+      const cart = JSON.parse(sessionStorage.getItem("kokka:guest") || "{}");
+      if (Object.keys(cart).length) {
+        const result = await fetch("/api/market", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "merge", cart }),
+        });
+        if (result.ok) sessionStorage.removeItem("kokka:guest");
+      }
+      const next = sessionStorage.getItem("next") || "/account";
+      sessionStorage.removeItem("next");
+      location.assign(
+        admin
+          ? "/admin"
+          : /^\/[a-z0-9/-]+$/i.test(next) && !next.startsWith("//")
+            ? next
+            : "/account",
+      );
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Gagal terhubung");
+    } finally {
+      setBusy(false);
+    }
   }
   return (
     <main className="grid min-h-dvh bg-white md:grid-cols-2">
@@ -76,42 +129,18 @@ export default function Auth({ view: v }: { view: string }) {
           <>
             <p className="notice line">
               <Lock />
-              {verify
-                ? "Kode demo untuk " + email + " adalah 123456."
-                : "Simulasi frontend. Gunakan data contoh dan kata sandi fiktif."}
+              {verify || reset
+                ? "Masukkan kode 6 digit. " +
+                  (local
+                    ? "Mode lokal, lihat terminal server."
+                    : "Periksa email Anda.")
+                : "Akun K-OkkA untuk belanja dan mengelola toko."}
             </p>
             <form
               className="form-stack"
               onSubmit={(e) => {
                 e.preventDefault();
-                const f = new FormData(e.currentTarget);
-                const address = String(f.get("email"));
-                if (admin) {
-                  setAdmin(true);
-                  return router.replace("/admin");
-                }
-                if (verify) {
-                  if (f.get("code") !== "123456")
-                    return setError("Kode salah. Coba 123456.");
-                  if (step === "forgot-password")
-                    return router.replace("/reset-password");
-                  return finish();
-                }
-                if ((reset || reg) && f.get("pass") !== f.get("repeat"))
-                  return setError("Konfirmasi kata sandi belum cocok.");
-                if (reset) return router.replace("/login");
-                setEmail(address);
-                if (!forgot)
-                  save({
-                    ...profile,
-                    email: address,
-                    name: reg ? String(f.get("name")) : profile.name,
-                  });
-                if (reg || forgot) {
-                  setStep(v);
-                  return router.push("/verify");
-                }
-                finish();
+                void submit(new FormData(e.currentTarget));
               }}
             >
               {reg && (
@@ -125,7 +154,7 @@ export default function Auth({ view: v }: { view: string }) {
                   />
                 </label>
               )}
-              {verify ? (
+              {verify || reset ? (
                 <label>
                   Kode 6 digit
                   <input
@@ -192,35 +221,46 @@ export default function Auth({ view: v }: { view: string }) {
                   {error}
                 </p>
               )}
-              <button className="action">
+              <button className="action" disabled={busy}>
                 {verify
                   ? "Verifikasi"
                   : forgot
-                    ? "Kirim kode demo"
+                    ? "Kirim kode"
                     : reset
                       ? "Simpan dan masuk"
                       : titles[v]}
                 <ArrowRight />
               </button>
             </form>
-            {verify && (
+            {(verify || reset) && (
               <button
-                onClick={() => setError("Kode demo dikirim ulang · 123456")}
+                onClick={async () => {
+                  try {
+                    await authRequest("email-otp/send-verification-otp", {
+                      email: sessionStorage.getItem("email"),
+                      type: reset ? "forget-password" : "email-verification",
+                    });
+                    setError("Kode dikirim ulang.");
+                  } catch {
+                    setError("Coba lagi nanti.");
+                  }
+                }}
               >
                 Kirim ulang kode
               </button>
             )}
-            {(admin || v === "login") && (
+            {google && v === "login" && (
               <button
                 className="outline-btn w-full"
-                onClick={() => {
-                  if (admin) {
-                    setAdmin(true);
-                    router.push("/admin");
-                  } else finish();
+                onClick={async () => {
+                  const response = await authRequest("sign-in/social", {
+                    provider: "google",
+                    callbackURL: "/account",
+                  });
+                  location.assign(response.url);
                 }}
               >
-                Gunakan akun demo
+                Masuk dengan Google
               </button>
             )}
             <Link

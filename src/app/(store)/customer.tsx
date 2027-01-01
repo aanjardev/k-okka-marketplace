@@ -1,10 +1,18 @@
 "use client";
-import { useHistory, type Receipt } from "./history";
+import { UploadPhoto } from "@/components/photo";
+import {
+  useMarket,
+  LoginRequired,
+  logout,
+  authRequest,
+} from "@/components/market";
+import { rupiah } from "@/lib/catalog";
+import { OrderCard } from "./transaction";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+
 import { useState } from "react";
 import { useShop } from "./shop";
-import { useDemo } from "@/lib/demo";
+
 import {
   User,
   MapPin,
@@ -15,13 +23,10 @@ import {
   Bell,
   Heart,
   LayoutDashboard,
-  ChevronRight,
   LogOut,
-  MessagesSquare,
-  Truck,
 } from "@/components/icons";
 import { Voucher } from "./discover";
-import { products, rupiah } from "@/lib/catalog";
+
 const menu = [
   ["/account", "Ringkasan", LayoutDashboard],
   ["/account/profile", "Profil Saya", User],
@@ -31,14 +36,22 @@ const menu = [
   ["/account/reviews", "Ulasan Saya", Star],
   ["/account/vouchers", "Voucher Saya", Ticket],
   ["/wishlist", "Wishlist", Heart],
+  ["/account/history", "Terakhir Dilihat", Package],
+  ["/help/tickets", "Tiket Bantuan", Ticket],
+  ["/account/notifications", "Preferensi Notifikasi", Bell],
   ["/notifications", "Notifikasi", Bell],
-  ["/account/notifications", "Pengaturan Notifikasi", Bell],
+  ["/account/following", "Toko Diikuti", Heart],
+  ["/account/sessions", "Perangkat", Lock],
+  ["/account/complaints", "Komplain", Package],
+  ["/account/returns", "Retur", Package],
+  ["/account/refunds", "Pengembalian Dana", Ticket],
 ] as const;
 export function Customer({ url }: { url: string }) {
-  const { profile, signed, setSigned, favorites } = useShop();
-  const { orders } = useHistory();
-  const router = useRouter();
-  const [, setNext] = useDemo("continue", "/account");
+  const { user: profile, run, purchases: orders, say, vouchers } = useMarket();
+  const { favorites, merchants } = useShop();
+  const [edit, setEdit] = useState("");
+  if (!profile) return <LoginRequired />;
+  const signed = true;
   const title = menu.find(([path]) => path === url)?.[1];
   return (
     <main className="desk grid items-start gap-5 md:grid-cols-[245px_minmax(0,1fr)]">
@@ -73,16 +86,7 @@ export function Customer({ url }: { url: string }) {
             </Link>
           ))}
           {signed && (
-            <button
-              className="line p-3 text-destructive"
-              onClick={() => {
-                if (confirm("Keluar dari akun demo?")) {
-                  setSigned(false);
-                  setNext("/account");
-                  router.push("/login");
-                }
-              }}
-            >
+            <button className="line p-3 text-destructive" onClick={logout}>
               <LogOut />
               Keluar
             </button>
@@ -108,335 +112,317 @@ export function Customer({ url }: { url: string }) {
                         ? favorites.length
                         : p === "/orders"
                           ? orders.length
-                          : 1}
+                          : vouchers.filter((v) => v.active).length}
                     </b>
                     {label}
                   </Link>
                 ))}
             </div>
-            <OrderCard order={orders[0]} />
+            {orders.length > 0 && <OrderCard checkout={orders[0]} />}
             <Voucher />
             <div className="row">
-              <Link className="outline-btn" href="/seller/register">
-                Buka toko
+              <Link
+                className="outline-btn"
+                href={profile.store ? "/seller" : "/seller/register"}
+              >
+                {profile.store ? "Seller Center" : "Buka toko"}
               </Link>
+              {profile.admin && <Link href="/admin">Admin Portal</Link>}
               <Link href="/help">Pusat Bantuan</Link>
             </div>
           </>
         )}
         {url === "/orders" &&
-          orders.map((order) => <OrderCard key={order.id} order={order} />)}
-        {url === "/account/addresses" && <Addresses />}
-        {url === "/account/vouchers" && <Voucher />}
-        {url === "/account/reviews" &&
-          orders.map((order) => <Reviews key={order.id} order={order} />)}
-        {url === "/notifications" && <Notifications />}
-        {[
-          "/account/security",
-          "/account/profile",
-          "/account/notifications",
-        ].includes(url) && <Settings url={url} />}
-      </section>
-    </main>
-  );
-}
-function OrderCard({ order }: { order: Receipt }) {
-  const { id, status, received, issue, items } = order;
-  const [states] = useDemo<Record<string, string>>("changes-refunds", {});
-  const pending = status !== "paid";
-  const list = products.filter((p) => items[p.image]);
-  const total =
-    list.reduce((n, p) => n + p.price * items[p.image], 0) +
-    order.fee -
-    order.discount;
-  return (
-    <div className="panel space-y-4">
-      <div className="row">
-        <b className="line">
-          <Package /> #{id}
-        </b>
-        <span className="chip bg-mint/40 text-primary">
-          {pending
-            ? status === "failed"
-              ? "Pembayaran gagal"
-              : "Menunggu pembayaran"
-            : received
-              ? "Selesai"
-              : (order.fulfillment ?? "Dalam pengiriman")}
-        </span>
-      </div>
-      {list.map((p) => (
-        <p className="row" key={p.image}>
-          <Link href={"/product/" + p.image}>{p.name}</Link>
-          <b>× {items[p.image]}</b>
-        </p>
-      ))}
-      {issue && (
-        <p className="notice">
-          {issue} · {states[id + " · " + issue] ?? "Menunggu tinjauan"}
-        </p>
-      )}
-      <div className="row border-t pt-4">
-        <b>{rupiah(total)}</b>
-        <Link
-          className="action"
-          href={
-            pending
-              ? "/payment/" + id + (status === "failed" ? "/failed" : "")
-              : "/orders/" + id
-          }
-        >
-          {pending ? "Lanjutkan pembayaran" : "Detail pesanan"}
-          <ChevronRight />
-        </Link>
-      </div>
-    </div>
-  );
-}
-function Addresses() {
-  const { addresses, setAddresses, address, setAddress } = useShop();
-  const [edit, setEdit] = useState(-1);
-  const [msg, setMsg] = useState("");
-  return (
-    <>
-      <div className="row">
-        <button className="action" onClick={() => setEdit(addresses.length)}>
-          + Tambah alamat
-        </button>
-        <Link className="outline-btn" href="/checkout">
-          Kembali ke checkout
-        </Link>
-      </div>
-      {edit !== -1 && (
-        <form
-          key={edit}
-          className="panel form-stack"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const a = String(
-              new FormData(e.currentTarget).get("address"),
-            ).trim();
-            if (
-              a.length < 8 ||
-              (addresses.includes(a) && a !== addresses[edit])
-            )
-              return setMsg(
-                "Lengkapi alamat atau gunakan alamat yang berbeda.",
-              );
-            const updated = [...addresses];
-            updated[edit] = a;
-            setAddresses(updated);
-            setAddress(a);
-            setEdit(-1);
-            setMsg("Alamat pengiriman diperbarui.");
-          }}
-        >
-          <label>
-            Label dan alamat lengkap
-            <textarea
-              required
-              minLength={8}
-              name="address"
-              defaultValue={addresses[edit]}
-              className="field"
-              placeholder="Rumah · Jalan, nomor, kota, kode pos"
-            />
-          </label>
-          <div className="line">
-            <button className="action">Simpan dan gunakan</button>
-            <button type="button" onClick={() => setEdit(-1)}>
-              Batal
-            </button>
-          </div>
-        </form>
-      )}
-      {msg && (
-        <p role="status" className="notice">
-          {msg}
-        </p>
-      )}
-      {addresses.map((a, i) => (
-        <div className="panel space-y-4" key={a}>
-          <b className="line wrap-anywhere">
-            <MapPin />
-            {a}
-          </b>
-          <div className="row">
-            {address === a ? (
-              <span className="chip bg-mint/30">Utama</span>
-            ) : (
-              <button className="outline-btn" onClick={() => setAddress(a)}>
-                Jadikan utama
+          (orders.length ? (
+            orders.map((c) => <OrderCard key={c.id} checkout={c} />)
+          ) : (
+            <Link className="action" href="/products">
+              Mulai belanja
+            </Link>
+          ))}
+        {url === "/account/addresses" && (
+          <>
+            <div className="row">
+              <button className="action" onClick={() => setEdit("new")}>
+                Tambah alamat
               </button>
-            )}
-            <button onClick={() => setEdit(i)}>Edit</button>
-            {addresses.length > 1 && (
-              <button
-                className="text-destructive"
-                onClick={() => {
-                  if (confirm("Hapus alamat ini?")) {
-                    const left = addresses.filter((x) => x !== a);
-                    setAddresses(left);
-                    if (address === a) setAddress(left[0]);
-                    setEdit(-1);
-                  }
+              <Link className="outline-btn" href="/checkout">
+                Kembali ke checkout
+              </Link>
+            </div>
+            {edit && (
+              <form
+                key={edit}
+                className="panel form-stack"
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (
+                    await run("address", {
+                      id: edit === "new" ? undefined : edit,
+                      detail: new FormData(e.currentTarget).get("detail"),
+                      postal: new FormData(e.currentTarget).get("postal"),
+                    })
+                  )
+                    setEdit("");
                 }}
               >
-                Hapus
-              </button>
+                <label>
+                  Nama penerima, nomor telepon, jalan, kota dan kode pos
+                  <textarea
+                    className="field"
+                    name="detail"
+                    minLength={8}
+                    required
+                    defaultValue={
+                      profile.addresses.find((a) => a.id === edit)?.detail
+                    }
+                  />
+                </label>
+                <label>
+                  Kode pos
+                  <input
+                    name="postal"
+                    className="field"
+                    required
+                    pattern="[0-9]{5}"
+                    defaultValue={
+                      profile.addresses.find((a) => a.id === edit)?.postal ?? ""
+                    }
+                  />
+                </label>
+                <button className="action">Simpan dan gunakan</button>
+              </form>
             )}
-          </div>
-        </div>
-      ))}
-    </>
-  );
-}
-function Settings({ url }: { url: string }) {
-  const { profile, setProfile, setSigned } = useShop();
-  const [prefs, save] = useDemo("prefs", ["Pesanan", "Promo", "Chat"]);
-  const [msg, setMsg] = useState("");
-  const security = url.endsWith("security"),
-    notif = url.endsWith("notifications");
-  return (
-    <form
-      className="panel form-stack"
-      onSubmit={(e) => {
-        e.preventDefault();
-        const f = new FormData(e.currentTarget);
-        if (notif) save(f.getAll("alerts").map(String));
-        else if (security) {
-          if (f.get("pass") !== f.get("repeat"))
-            return setMsg("Konfirmasi kata sandi belum cocok.");
-          e.currentTarget.reset();
-        } else
-          setProfile({
-            name: String(f.get("name")),
-            email: String(f.get("email")),
-            phone: String(f.get("phone")),
-          });
-        setMsg(
-          security
-            ? "Simulasi perubahan berhasil. Kata sandi tidak disimpan."
-            : "Perubahan disimpan untuk sesi ini.",
-        );
-      }}
-    >
-      {notif ? (
-        ["Pesanan", "Promo", "Chat"].map((x) => (
-          <label
-            key={x}
-            className="grid-cols-[1fr_auto] rounded-lg bg-surface-low p-4"
+            {profile.addresses.map((a, i) => (
+              <section className="panel space-y-4" key={a.id}>
+                <p className="wrap-anywhere">{a.detail}</p>
+                <div className="row">
+                  {i === 0 ? (
+                    <b>Utama</b>
+                  ) : (
+                    <button
+                      className="outline-btn"
+                      onClick={() =>
+                        run("address", { id: a.id, detail: a.detail })
+                      }
+                    >
+                      Jadikan utama
+                    </button>
+                  )}
+                  <button onClick={() => setEdit(a.id)}>Edit</button>
+                  <button
+                    className="text-destructive"
+                    onClick={() => {
+                      if (confirm("Hapus alamat?"))
+                        void run("removeAddress", { id: a.id });
+                    }}
+                  >
+                    Hapus
+                  </button>
+                </div>
+              </section>
+            ))}
+          </>
+        )}
+        {url === "/account/profile" && (
+          <form
+            className="panel form-stack"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void run(
+                "profile",
+                Object.fromEntries(new FormData(e.currentTarget)),
+              );
+            }}
           >
-            {x}
-            <input
-              type="checkbox"
-              name="alerts"
-              value={x}
-              defaultChecked={prefs.includes(x)}
-            />
-          </label>
-        ))
-      ) : security ? (
-        <>
-          <p>Gunakan kata sandi fiktif untuk demo ini.</p>
-          {["Lama", "Baru", "Konfirmasi"].map((x, i) => (
-            <label key={x}>
-              Kata sandi {x}
+            <label>
+              Nama
               <input
+                required
+                className="field"
+                name="name"
+                defaultValue={profile.name}
+              />
+            </label>
+            <label>
+              Telepon
+              <input
+                required
+                className="field"
+                name="phone"
+                defaultValue={profile.phone}
+              />
+            </label>
+            <UploadPhoto
+              visible
+              label="Foto profil"
+              name="image"
+              initial={
+                profile.image?.startsWith("upload-") ? profile.image : null
+              }
+            />
+            <p>{profile.email}</p>
+            <button className="action">Simpan profil</button>
+          </form>
+        )}
+        {url === "/account/security" && (
+          <form
+            className="panel form-stack"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const form = e.currentTarget;
+              try {
+                await authRequest("change-password", {
+                  ...Object.fromEntries(new FormData(form)),
+                  revokeOtherSessions: true,
+                });
+                form.reset();
+                say("Kata sandi diperbarui");
+              } catch {
+                say("Gagal mengubah kata sandi");
+              }
+            }}
+          >
+            <label>
+              Kata sandi lama
+              <input
+                className="field"
+                required
+                type="password"
+                name="currentPassword"
+              />
+            </label>
+            <label>
+              Kata sandi baru
+              <input
+                className="field"
                 required
                 minLength={8}
                 type="password"
-                className="field"
-                name={["old", "pass", "repeat"][i]}
+                name="newPassword"
               />
             </label>
-          ))}
-          <Link href="/forgot-password">Lupa kata sandi?</Link>
-          <Link href="/session-expired" onClick={() => setSigned(false)}>
-            Akhiri sesi demo
-          </Link>
-        </>
-      ) : (
-        Object.entries(profile).map(([key, value], i) => (
-          <label key={key}>
-            {["Nama lengkap", "Email", "Nomor telepon"][i]}
+            <button className="action">Ubah kata sandi</button>
+          </form>
+        )}
+        {url === "/account/sessions" && (
+          <button
+            className="action"
+            onClick={async () => {
+              await authRequest("revoke-other-sessions", {});
+              say("Perangkat lain dikeluarkan");
+            }}
+          >
+            Keluar dari semua perangkat lain
+          </button>
+        )}
+        {url === "/account/history" && (
+          <section className="panel grid gap-4">
+            {profile.views.length
+              ? profile.views.map((v) => (
+                  <Link key={v.productId} href={"/product/" + v.productId}>
+                    {v.productId}
+                  </Link>
+                ))
+              : "Belum ada riwayat"}
+          </section>
+        )}
+        {url === "/account/notifications" && (
+          <label className="panel row">
+            Terima notifikasi dalam aplikasi
             <input
-              required
-              maxLength={60}
-              className="field"
-              name={key}
-              type={["text", "email", "tel"][i]}
-              defaultValue={value}
+              type="checkbox"
+              checked={profile.alerts}
+              onChange={(e) => run("alerts", { enabled: e.target.checked })}
             />
           </label>
-        ))
-      )}
-      {msg && (
-        <p role="status" className="notice">
-          {msg}
-        </p>
-      )}
-      <button className="action">Simpan perubahan</button>
-    </form>
-  );
-}
-function Notifications() {
-  const { read, setRead } = useShop();
-  const [prefs] = useDemo("prefs", ["Pesanan", "Promo", "Chat"]);
-  return (
-    <div className="panel space-y-4">
-      <div className="row">
-        <button
-          className="outline-btn"
-          disabled={read}
-          onClick={() => setRead(true)}
-        >
-          {read ? "Semua sudah dibaca" : "Tandai semua dibaca"}
-        </button>
-        <Link href="/account/notifications">Pengaturan</Link>
-      </div>
-      {!prefs.length && <p>Semua notifikasi dinonaktifkan.</p>}
-      {(
-        [
-          ["Pesanan", "Cek status pesanan terbaru", "/orders", Truck],
-          ["Promo", "Hemat 10% dengan voucher HEMAT10", "/promos", Ticket],
-          ["Chat", "Lihat pesan dari toko", "/chat", MessagesSquare],
-        ] as const
-      ).map(
-        ([key, text, path, Icon]) =>
-          prefs.includes(key) && (
-            <Link
-              className={
-                "line rounded-xl p-4 " +
-                (read ? "bg-surface-low" : "bg-mint/30 font-bold")
-              }
-              key={path}
-              href={path}
-              onClick={() => setRead(true)}
-            >
-              <Icon />
-              {text}
-              <ChevronRight className="ml-auto" />
-            </Link>
-          ),
-      )}
-    </div>
-  );
-}
-function Reviews({ order }: { order: Receipt }) {
-  const { id, received, review } = order;
-  return (
-    <div className="panel space-y-4">
-      <b>#{id}</b>
-      <p className="wrap-anywhere">
-        {review || "Belum ada ulasan. Beri penilaian setelah pesanan diterima."}
-      </p>
-      <Link
-        className="action"
-        href={received ? "/orders/" + id + "/review" : "/orders"}
-      >
-        {received ? (review ? "Edit ulasan" : "Tulis ulasan") : "Pesanan saya"}
-      </Link>
-    </div>
+        )}
+        {url.endsWith("notifications") && (
+          <div className="panel grid gap-3">
+            <button className="outline-btn" onClick={() => run("read")}>
+              Tandai semua dibaca
+            </button>
+            {profile.notices.length
+              ? profile.notices.map((n) => (
+                  <Link
+                    key={n.id}
+                    className={n.read ? "muted" : "notice"}
+                    href={n.href}
+                  >
+                    {n.title}
+                  </Link>
+                ))
+              : "Belum ada notifikasi"}
+          </div>
+        )}
+        {url === "/account/vouchers" && (
+          <>
+            <Voucher />
+            {vouchers
+              .filter((v) => v.active)
+              .map((v) => (
+                <div className="panel" key={v.code}>
+                  {v.code} · {v.discount}% · {v.storeId ?? "Semua toko"}
+                </div>
+              ))}
+          </>
+        )}
+        {url === "/account/following" && (
+          <div className="panel grid gap-3">
+            {profile.follows.length
+              ? profile.follows.map((f) => (
+                  <Link key={f.storeId} href={"/store/" + f.storeId}>
+                    {merchants.find((m) => m.id === f.storeId)?.name ??
+                      f.storeId}
+                  </Link>
+                ))
+              : "Belum mengikuti toko"}
+          </div>
+        )}
+        {[
+          "/account/reviews",
+          "/account/complaints",
+          "/account/returns",
+          "/account/refunds",
+        ].includes(url) && (
+          <div className="panel grid gap-4">
+            <p>
+              {url.endsWith("reviews")
+                ? "Ulas produk setelah pesanan selesai."
+                : "Status komplain, retur, dan refund"}
+            </p>
+            {orders.flatMap((c) =>
+              c.orders
+                .filter((o) =>
+                  url.endsWith("reviews")
+                    ? o.status === "DONE"
+                    : url.endsWith("refunds")
+                      ? (o.status === "CANCELLED" && c.status !== "EXPIRED") ||
+                        !!o.issue?.refund
+                      : o.issue?.type ===
+                        (url.endsWith("returns") ? "return" : "complaint"),
+                )
+                .map((o) => (
+                  <Link
+                    key={o.id}
+                    className="outline-btn"
+                    href={
+                      "/orders/" +
+                      o.id +
+                      (url.endsWith("reviews") ? "/review" : "")
+                    }
+                  >
+                    {o.id} ·{" "}
+                    {url.endsWith("refunds")
+                      ? rupiah(o.issue?.refund || o.amount)
+                      : (o.issue?.status ?? o.storeId)}
+                  </Link>
+                )),
+            )}
+            <Link href="/orders">Semua pesanan</Link>
+          </div>
+        )}
+      </section>
+    </main>
   );
 }

@@ -10,8 +10,8 @@ import {
   Verified,
   CheckCircle2,
 } from "@/components/icons";
-import { rupiah, type Product } from "@/lib/catalog";
-import { useShop } from "./shop";
+import { rupiah } from "@/lib/catalog";
+import { useShop, type Listing as Product } from "./shop";
 
 export function FlashCard({ p, percent }: { p: Product; percent: number }) {
   return (
@@ -27,7 +27,7 @@ export function FlashCard({ p, percent }: { p: Product; percent: number }) {
           alt=""
         />
         <span className="mini absolute top-2 left-2 bg-destructive text-white md:bg-promo">
-          -20%
+          {p.sale ? "-" + p.sale + "%" : "Pilihan"}
         </span>
       </div>
       <h3>{p.name}</h3>
@@ -35,9 +35,11 @@ export function FlashCard({ p, percent }: { p: Product; percent: number }) {
         <b className="text-base leading-5 text-secondary md:text-promo">
           {rupiah(p.price)}
         </b>
-        <s className="-order-1 text-[11px] leading-4 text-subtle md:order-1">
-          {rupiah(p.price * 1.25)}
-        </s>
+        {!!p.sale && (
+          <s className="-order-1 text-[11px] leading-4 text-subtle md:order-1">
+            {rupiah(p.normal)}
+          </s>
+        )}
       </div>
       <progress
         aria-label="Terjual"
@@ -57,8 +59,8 @@ export function FlashCard({ p, percent }: { p: Product; percent: number }) {
 export function ProductCard({ p }: { p: Product }) {
   const { change, cart, stock } = useShop();
   const [added, setAdded] = useState(false);
-  const max = stock[p.image] ?? 99;
-  const full = (cart[p.image] || 0) >= max;
+  const max = stock[p.variants[0].id] ?? 99;
+  const full = (cart[p.variants[0].id] || 0) >= max;
   const badge = p.label.startsWith("Diskon")
     ? "bg-promo text-white"
     : p.label.startsWith("Cashback")
@@ -90,14 +92,14 @@ export function ProductCard({ p }: { p: Product }) {
         </div>
         <h3>
           {p.name}
-          {stock[p.image] === 0 ? " · Habis" : ""}
+          {stock[p.variants[0].id] === 0 ? " · Habis" : ""}
         </h3>
         <div className="mt-1 flex flex-wrap items-center gap-2 md:mt-2">
           <b className="text-base leading-5 text-primary md:text-foreground">
             {rupiah(p.price)}
           </b>
           {p.label.startsWith("Diskon") && (
-            <s className="text-[11px] text-subtle">{rupiah(p.price * 1.25)}</s>
+            <s className="text-[11px] text-subtle">{rupiah(p.normal)}</s>
           )}
         </div>
         <span className={`mini mt-1 md:hidden ${badge}`}>{p.label}</span>
@@ -106,7 +108,7 @@ export function ProductCard({ p }: { p: Product }) {
         <div>
           <div className="meta">
             <Star className="text-promo" />
-            <b className="text-foreground">4.9</b> • {p.sold} terjual
+            <b className="text-foreground">{p.rating}</b> • {p.sold} terjual
           </div>
           <div className="meta mt-1">
             <Store className="md:hidden" />
@@ -118,7 +120,7 @@ export function ProductCard({ p }: { p: Product }) {
           disabled={full}
           aria-label={`Tambah ${p.name}`}
           onClick={() => {
-            change(p.image, 1);
+            change(p.variants[0].id, 1);
             setAdded(true);
           }}
           onBlur={() => setAdded(false)}

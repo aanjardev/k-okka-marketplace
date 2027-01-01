@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useMarket } from "@/components/market";
+import { Tickets } from "@/components/tickets";
 import { ChevronRight, MessagesSquare } from "@/components/icons";
 const pages: Record<string, string[]> = {
   about: [
@@ -22,21 +23,21 @@ const pages: Record<string, string[]> = {
   contact: [
     "Hubungi Kami",
     "Butuh bantuan terkait pesanan?",
-    "Gunakan chat toko untuk pertanyaan produk atau isi formulir contoh di bawah. Pesan demo tidak dikirim ke pihak lain.",
+    "Gunakan chat toko untuk pertanyaan produk atau kirim tiket kepada admin melalui formulir ini.",
   ],
   "how-to-order": [
     "Cara Belanja",
     "01 · Pilih paket",
     "Buka katalog dan pilih jumlah bungkus. Klik Tambah ke Keranjang.",
     "02 · Periksa pesanan",
-    "Pilih produk di keranjang, masukkan voucher lalu lanjut checkout. Masuk dengan akun demo dan pilih alamat, pengiriman, serta metode pembayaran.",
+    "Pilih produk di keranjang, masukkan voucher lalu lanjut checkout. Masuk ke akun Anda dan pilih alamat, pengiriman, serta metode pembayaran.",
     "03 · Lacak pengiriman",
     "Simulasikan pembayaran berhasil lalu buka Detail pesanan. Konfirmasi penerimaan untuk memberi ulasan.",
   ],
   shipping: [
     "Pengiriman",
     "Pilihan pengiriman",
-    "Periksa biaya dan estimasi tiba pada langkah pengiriman. Tarif demo dihitung satu kali untuk setiap pesanan.",
+    "Periksa biaya dan estimasi tiba pada langkah pengiriman. Tarif lokal dihitung per toko dan per kilogram.",
     "Perubahan alamat",
     "Tambahkan alamat di Akun atau pilih alamat lain saat checkout. Perubahan setelah pemesanan tidak mengubah alamat pada invoice.",
   ],
@@ -50,9 +51,9 @@ const pages: Record<string, string[]> = {
   privacy: [
     "Kebijakan Privasi",
     "Data sesi",
-    "Prototipe menyimpan data contoh seperti profil, alamat, dan keranjang dalam sesi tab browser. Kata sandi dari formulir demo tidak disimpan oleh aplikasi.",
+    "Data akun, alamat, pesanan, dan pesan disimpan di server. Keranjang tamu tersimpan dalam sesi browser.",
     "Kontrol data",
-    "Gunakan data fiktif. Untuk menghapus data simulasi, hapus data situs melalui pengaturan browser.",
+    "Gunakan data fiktif. Hubungi admin melalui tiket bantuan untuk permintaan terkait data akun.",
   ],
   terms: [
     "Syarat & Ketentuan",
@@ -64,7 +65,7 @@ const pages: Record<string, string[]> = {
 };
 export function Info({ view }: { view: string }) {
   const [title, ...copy] = pages[view];
-  const [sent, send] = useState(false);
+  const { content } = useMarket();
   return (
     <main className="desk">
       <div className="row rounded-2xl bg-primary p-6 text-white md:p-9">
@@ -106,30 +107,17 @@ export function Info({ view }: { view: string }) {
               </div>
             ),
           )}
+          {view === "help" &&
+            content
+              .filter((c) => c.kind === "faq" && c.active)
+              .map((c) => (
+                <div key={c.id}>
+                  <h2 className="heading">{c.title}</h2>
+                  <p>{c.body}</p>
+                </div>
+              ))}
           {view === "contact" ? (
-            sent ? (
-              <p role="status" className="notice">
-                Simulasi selesai. Pesan tidak dikirim.
-              </p>
-            ) : (
-              <form
-                className="form-stack"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  send(true);
-                }}
-              >
-                <label>
-                  Email contoh
-                  <input type="email" required className="field" />
-                </label>
-                <label>
-                  Pesan
-                  <textarea className="field" required rows={4} />
-                </label>
-                <button className="action">Kirim pesan demo</button>
-              </form>
-            )
+            <Tickets />
           ) : (
             <div className="line">
               <Link

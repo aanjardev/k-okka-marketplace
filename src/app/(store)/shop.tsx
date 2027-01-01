@@ -1,4 +1,5 @@
 "use client";
+import { unitPrice } from "@/lib/pricing";
 import { createContext, useContext, useState, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -18,52 +19,133 @@ import {
   X,
   ChevronDown,
 } from "@/components/icons";
-import { useDemo, useProfile, useInventory } from "@/lib/demo";
-import { products, merchants, slugify } from "@/lib/catalog";
-
+import { useMarket } from "@/components/market";
+import { useDraft } from "@/lib/draft";
 export type Basket = Record<string, number>;
-export type Order = {
-  items: Basket;
-  fee: number;
-  discount: number;
-  payment: string;
-  address: string;
-  shipping: string;
-  notes?: Record<string, string>;
-};
-const initialAddresses = [
-  "Rumah - Jl. Kebon Jeruk No. 14, Jakarta Barat",
-  "Kantor - Jl. Sudirman No. 12, Jakarta Selatan",
-];
 function useShopState() {
-  const [addresses, setAddresses] = useDemo("addresses", initialAddresses);
-  const [profile, setProfile] = useProfile();
-  const [signed, setSigned] = useDemo("signed", false);
-  const [read, setRead] = useDemo("read", false);
-  const [stock] = useInventory();
-
-  const [cart, setCart] = useDemo<Basket>("cart", {
-    original: 1,
-    cokelat: 1,
-    pisang: 1,
-  });
-  const [selected, setSelected] = useDemo(
-    "selected",
-    products.map((p) => p.image),
-  );
-  const [chatProduct, setChatProduct] = useState<string>();
-  const [favorites, setFavorites] = useDemo<string[]>("favorites", []);
-  function favorite(id: string) {
-    setFavorites((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+  const {
+    user,
+    sold,
+    now,
+    products: all,
+    stores,
+    reviews,
+    run,
+    local,
+  } = useMarket();
+  const merchants = stores
+    .filter((s) => s.state === "ACTIVE")
+    .map((s) => ({
+      ...s,
+      line: s.description,
+      initials: s.name.slice(0, 2).toUpperCase(),
+      followers: String(s._count.followers),
+    }));
+  const products = all.flatMap((p) => {
+    const store = merchants.find((m) => m.id === p.storeId);
+    if (!p.active || p.blocked || !store || !p.variants.length) return [];
+    const list = reviews.filter(
+      (r) => !r.hidden && r.line.variant.productId === p.id,
     );
+    const rating = list.length
+      ? (list.reduce((n, r) => n + r.rating, 0) / list.length).toFixed(1)
+      : "Baru";
+    const sale =
+      p.start &&
+      p.end &&
+      new Date(p.start).getTime() <= now &&
+      new Date(p.end).getTime() > now
+        ? p.sale
+        : 0;
+    const variants = p.variants.map((v) => {
+      const price = unitPrice(v, sale, 1);
+      return {
+        ...v,
+        price,
+        wholesale: v.wholesale ? Math.min(v.wholesale, price) : null,
+      };
+    });
+    return [
+      {
+        ...p,
+        sale,
+        variants,
+        normal: p.variants[0].price,
+        sold: p.variants.reduce(
+          (n, v) => n + (sold.find((s) => s.variantId === v.id)?._sum.qty ?? 0),
+          0,
+        ),
+        image: p.id,
+        merchant: merchants.indexOf(store),
+        store,
+        price: variants[0].price,
+        units: parseInt(p.variants[0].name) || 1,
+        label: store.vacation
+          ? "Toko libur"
+          : sale
+            ? "Diskon " + sale + "%"
+            : p.variants[0].wholesale
+              ? "Harga Grosir"
+              : "Tersedia",
+        rating,
+        reviews: list,
+      },
+    ];
+  });
+  const stock = Object.fromEntries(
+    products.flatMap((p) =>
+      p.variants.map((v) => [v.id, p.store.vacation ? 0 : v.stock]),
+    ),
+  );
+  const [guest, setGuest] = useDraft<Basket>("guest", {});
+  const cart: Basket = user
+    ? Object.fromEntries(user.carts.map((c) => [c.variantId, c.qty]))
+    : guest;
+  const favorites = user?.favorites.map((f) => f.productId) ?? [];
+  const addresses = user?.addresses.map((a) => a.detail) ?? [];
+  const address = addresses[0] ?? "Pilih alamat";
+  function setAddress(detail: string) {
+    if (user)
+      void run("address", {
+        id: user.addresses.find((a) => a.detail === detail)?.id,
+        detail,
+      });
   }
+  const [chatProduct, setChatProduct] = useState<string>();
   const [query, setQuery] = useState("");
-  const [address, setAddress] = useDemo("address", addresses[0]);
-  const [coupon, setCoupon] = useDemo("coupon", false);
+  const [coupon, setCoupon] = useDraft("voucher", "");
   const [panel, setPanel] = useState("");
   const modal = useRef<HTMLDialogElement>(null);
   const router = useRouter();
+  function login() {
+    sessionStorage.setItem("next", location.pathname);
+    router.push("/login");
+  }
+  function favorite(id: string) {
+    if (!user) return login();
+    void run("favorite", { id, remove: favorites.includes(id) });
+  }
+  function change(id: string, n: number) {
+    const qty = Math.max(0, Math.min(stock[id] ?? 0, 99, (cart[id] || 0) + n));
+    if (user)
+      return run(
+        "cart",
+        { id, qty },
+        qty ? "Keranjang diperbarui" : "Produk dihapus",
+      );
+    setGuest({ ...guest, [id]: qty });
+  }
+  function filter(value: string) {
+    const store = merchants.find((m) => m.name === value);
+    setQuery(store ? "" : value);
+    router.push(
+      store
+        ? "/store/" + store.id
+        : value
+          ? "/search?q=" + encodeURIComponent(value)
+          : "/products",
+    );
+  }
   function show(title: string) {
     const to: Record<string, string> = {
       Kategori: "/categories",
@@ -75,56 +157,35 @@ function useShopState() {
     setPanel(title);
     modal.current?.showModal();
   }
-  function change(id: string, n: number) {
-    setCart((old) => ({
-      ...old,
-      [id]: Math.max(0, Math.min(stock[id] ?? 99, (old[id] || 0) + n)),
-    }));
-  }
-  function filter(value: string) {
-    const store = merchants.find((m) => m.name === value);
-    setQuery(store ? "" : value);
-    router.push(
-      store
-        ? "/store/" + slugify(value)
-        : value
-          ? "/search?q=" + encodeURIComponent(value)
-          : "/products",
-    );
-  }
   return {
-    login: () => router.push("/login"),
+    local,
+    products,
+    merchants,
+    cart,
+    change,
     stock,
-    read,
-    setRead,
     addresses,
-    setAddresses,
-    profile,
-    setProfile,
-    signed,
-    setSigned,
+    address,
+    setAddress,
+    favorites,
+    favorite,
     chatProduct,
     setChatProduct,
-    favorites,
-    setFavorites,
-    favorite,
-    selected,
-    setSelected,
-    cart,
-    setCart,
-    change,
+    coupon,
+    setCoupon,
     query,
     setQuery,
     filter,
-    address,
-    setAddress,
-    coupon,
-    setCoupon,
-    panel,
     show,
+    panel,
     modal,
+    login,
+    signed: !!user,
+    profile: user ?? { name: "" },
+    read: !user?.notices.some((n) => !n.read),
   };
 }
+export type Listing = ReturnType<typeof useShopState>["products"][number];
 const Shop = createContext<ReturnType<typeof useShopState> | null>(null);
 export const useShop = () => useContext(Shop)!;
 
@@ -182,7 +243,7 @@ export default function Store({ children }: { children: React.ReactNode }) {
               <>
                 <span className="line hidden text-xs text-primary lg:flex">
                   <Lock />
-                  Simulasi Checkout
+                  Checkout
                 </span>
                 <div className="line mx-auto text-xs font-semibold md:gap-4">
                   <Link href="/cart" className="text-primary">
@@ -313,7 +374,7 @@ export default function Store({ children }: { children: React.ReactNode }) {
             <div className="wrap row muted">
               <span className="line">
                 <Lock />
-                Simulasi tanpa transaksi nyata
+                {shop.local ? "Mode lokal · Pembayaran simulasi" : "K-OkkA"}
               </span>
               © 2026 K-OkkA Marketplace
             </div>

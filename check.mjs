@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 for (const [path, heading] of [
-  ["/", "FLASH SALE"],
+  ["/", "Belanja Sekarang"],
   ["/product/original", "Deskripsi Produk"],
   ["/cart", "Keranjang Belanja"],
   ["/checkout", "Pengiriman dan Pembayaran"],
-  ["/orders/KO-1024", "Status Riwayat Pelacakan"],
+  ["/orders", "Masuk untuk melanjutkan"],
   ["/chat", "Chat &amp; Pesan"],
-  ["/admin", "Daftar Pesanan"],
+  ["/admin", "Masuk untuk melanjutkan"],
 ]) {
   const page = await fetch("http://localhost:3000" + path);
   assert.equal(page.status, 200, path);

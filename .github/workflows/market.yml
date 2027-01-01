@@ -1,0 +1,31 @@
+name: Marketplace
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  local:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm run env:local && npm ci
+      - run: docker compose up -d --wait db
+      - run: npm run db:setup > "$RUNNER_TEMP/seed.log"
+      - run: npm run lint && npm test && npm run build
+      - run: npm run test:stock && npm run worker -- --once
+      - run: npx playwright install --with-deps chromium
+      - name: Integration and browser
+        run: |
+          export LOCAL_SERVER_LOG="$RUNNER_TEMP/kokka.log"
+          npm start -- -H 127.0.0.1 > "$LOCAL_SERVER_LOG" 2>&1 &
+          curl --retry 20 --retry-connrefused --retry-delay 1 -fsS http://localhost:3000/ -o /dev/null
+          node check.mjs
+          npm run test:auth
+          sleep 12
+          npm run test:market
+          sleep 12
+          npm run test:e2e

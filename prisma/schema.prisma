@@ -1,0 +1,453 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  superAdmin Boolean       @default(false)
+  tickets    Ticket[]
+  staff      Staff?
+  views      ProductView[]
+  alerts     Boolean       @default(true)
+
+  id            String     @id
+  name          String
+  email         String     @unique
+  emailVerified Boolean    @default(false)
+  image         String?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  sessions      Session[]
+  accounts      Account[]
+  admin         Boolean    @default(false)
+  suspended     Boolean    @default(false)
+  phone         String     @default("")
+  store         Store?
+  addresses     Address[]
+  carts         CartItem[]
+  favorites     Favorite[]
+  follows       Follow[]
+  checkouts     Checkout[]
+  messages      Message[]
+  notices       Notice[]
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+}
+
+model Address {
+  postal String?
+  id     String  @id @default(cuid())
+  userId String
+  user   User    @relation(fields: [userId], references: [id])
+  detail String
+  main   Boolean @default(false)
+
+  @@unique([userId, detail])
+}
+
+enum StoreState {
+  PENDING
+  ACTIVE
+  REJECTED
+  SUSPENDED
+}
+
+model Store {
+  bank   String?
+  postal String?
+  staff  Staff[]
+  hours  String  @default("08.00–17.00")
+  banner String?
+  logo   String?
+
+  id          String       @id
+  name        String       @unique
+  ownerId     String       @unique
+  owner       User         @relation(fields: [ownerId], references: [id])
+  city        String
+  description String
+  contact     String
+  state       StoreState   @default(PENDING)
+  reason      String       @default("")
+  official    Boolean      @default(false)
+  vacation    Boolean      @default(false)
+  commission  Int          @default(5)
+  products    Product[]
+  followers   Follow[]
+  orders      StoreOrder[]
+  ledger      Ledger[]
+  withdrawals Withdrawal[]
+  messages    Message[]
+  vouchers    Voucher[]
+  createdAt   DateTime     @default(now())
+}
+
+model Follow {
+  userId  String
+  storeId String
+  user    User   @relation(fields: [userId], references: [id])
+  store   Store  @relation(fields: [storeId], references: [id])
+
+  @@id([userId, storeId])
+}
+
+model Category {
+  id       String    @id
+  name     String    @unique
+  products Product[]
+}
+
+model Product {
+  photos   String[]      @default([])
+  views    ProductView[]
+  showcase String        @default("")
+  sale     Int           @default(0)
+  start    DateTime?
+  end      DateTime?
+
+  id          String     @id
+  name        String
+  storeId     String
+  store       Store      @relation(fields: [storeId], references: [id])
+  categoryId  String
+  category    Category   @relation(fields: [categoryId], references: [id])
+  description String
+  photo       String
+  weight      Int        @default(250)
+  active      Boolean    @default(false)
+  blocked     Boolean    @default(false)
+  variants    Variant[]
+  favorites   Favorite[]
+  createdAt   DateTime   @default(now())
+
+  @@index([storeId, active])
+}
+
+model Variant {
+  id        String      @id @default(cuid())
+  productId String
+  product   Product     @relation(fields: [productId], references: [id])
+  name      String
+  price     Int
+  wholesale Int?
+  stock     Int
+  carts     CartItem[]
+  lines     OrderLine[]
+  movements Movement[]
+
+  @@unique([productId, name])
+}
+
+model Movement {
+  id        String   @id @default(cuid())
+  variantId String
+  variant   Variant  @relation(fields: [variantId], references: [id])
+  delta     Int
+  reason    String
+  createdAt DateTime @default(now())
+}
+
+model CartItem {
+  userId    String
+  variantId String
+  user      User    @relation(fields: [userId], references: [id])
+  variant   Variant @relation(fields: [variantId], references: [id])
+  qty       Int
+
+  @@id([userId, variantId])
+}
+
+model Favorite {
+  userId    String
+  productId String
+  user      User    @relation(fields: [userId], references: [id])
+  product   Product @relation(fields: [productId], references: [id])
+
+  @@id([userId, productId])
+}
+
+model Voucher {
+  code      String   @id
+  storeId   String?
+  store     Store?   @relation(fields: [storeId], references: [id])
+  discount  Int
+  quota     Int
+  active    Boolean  @default(true)
+  expiresAt DateTime
+  minimum   Int      @default(0)
+}
+
+enum PaymentState {
+  PENDING
+  FAILED
+  PAID
+  EXPIRED
+  PARTIAL
+  REFUNDED
+}
+
+model Checkout {
+  id         String       @id
+  userId     String
+  user       User         @relation(fields: [userId], references: [id])
+  requestKey String
+  address    String
+  total      Int
+  status     PaymentState @default(PENDING)
+  expiresAt  DateTime
+  createdAt  DateTime     @default(now())
+  orders     StoreOrder[]
+  payments   Payment[]
+
+  @@unique([userId, requestKey])
+  @@index([status, expiresAt])
+}
+
+model Payment {
+  redirect   String?
+  external   Boolean      @default(false)
+  id         String       @id
+  checkoutId String
+  checkout   Checkout     @relation(fields: [checkoutId], references: [id])
+  status     PaymentState @default(PENDING)
+  amount     Int
+  createdAt  DateTime     @default(now())
+
+  @@index([checkoutId])
+}
+
+enum OrderState {
+  WAITING
+  NEW
+  PROCESSING
+  PACKED
+  SHIPPED
+  DELIVERED
+  DONE
+  CANCELLED
+  REFUNDED
+}
+
+model StoreOrder {
+  id         String       @id
+  checkoutId String
+  checkout   Checkout     @relation(fields: [checkoutId], references: [id])
+  storeId    String
+  store      Store        @relation(fields: [storeId], references: [id])
+  status     OrderState   @default(WAITING)
+  shipping   String
+  fee        Int
+  notes      String
+  amount     Int
+  discount   Int
+  voucher    String?
+  commission Int
+  net        Int
+  tracking   String?
+  updatedAt  DateTime     @updatedAt
+  createdAt  DateTime     @default(now())
+  lines      OrderLine[]
+  events     OrderEvent[]
+  issue      Issue?
+  ledger     Ledger[]
+
+  @@unique([checkoutId, storeId])
+  @@index([storeId, status])
+}
+
+model OrderLine {
+  id        String     @id @default(cuid())
+  orderId   String
+  order     StoreOrder @relation(fields: [orderId], references: [id])
+  variantId String
+  variant   Variant    @relation(fields: [variantId], references: [id])
+  title     String
+  price     Int
+  qty       Int
+  review    Review?
+}
+
+model OrderEvent {
+  id        String     @id @default(cuid())
+  orderId   String
+  order     StoreOrder @relation(fields: [orderId], references: [id])
+  status    OrderState
+  createdAt DateTime   @default(now())
+}
+
+model Review {
+  photo  String?
+  id     String    @id @default(cuid())
+  lineId String    @unique
+  line   OrderLine @relation(fields: [lineId], references: [id])
+  rating Int
+  text   String
+  reply  String?
+  hidden Boolean   @default(false)
+}
+
+model Issue {
+  photo     String?
+  id        String     @id @default(cuid())
+  orderId   String     @unique
+  order     StoreOrder @relation(fields: [orderId], references: [id])
+  type      String
+  detail    String
+  reply     String?
+  status    String     @default("OPEN")
+  refund    Int        @default(0)
+  createdAt DateTime   @default(now())
+}
+
+model Ledger {
+  id        String      @id @default(cuid())
+  storeId   String
+  store     Store       @relation(fields: [storeId], references: [id])
+  orderId   String?
+  order     StoreOrder? @relation(fields: [orderId], references: [id])
+  reference String      @unique
+  amount    Int
+  createdAt DateTime    @default(now())
+
+  @@index([storeId])
+}
+
+model Withdrawal {
+  id        String   @id @default(cuid())
+  storeId   String
+  store     Store    @relation(fields: [storeId], references: [id])
+  amount    Int
+  bank      String
+  status    String   @default("PENDING")
+  proof     String?
+  createdAt DateTime @default(now())
+}
+
+model Message {
+  photo     String?
+  read      Boolean  @default(false)
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  storeId   String
+  store     Store    @relation(fields: [storeId], references: [id])
+  fromStore Boolean
+  body      String
+  createdAt DateTime @default(now())
+
+  @@index([storeId, userId, createdAt])
+}
+
+model Notice {
+  delivered   Boolean  @default(false)
+  attempts    Int      @default(0)
+  nextAttempt DateTime @default(now())
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  title       String
+  href        String
+  read        Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Audit {
+  id        String   @id @default(cuid())
+  actor     String
+  action    String
+  target    String
+  createdAt DateTime @default(now())
+}
+
+model Content {
+  id        String   @id @default(cuid())
+  kind      String
+  title     String
+  body      String
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
+
+model Staff {
+  userId  String @id
+  user    User   @relation(fields: [userId], references: [id])
+  storeId String
+  store   Store  @relation(fields: [storeId], references: [id])
+}
+
+model Ticket {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  subject   String
+  message   String
+  response  String?
+  createdAt DateTime @default(now())
+}
+
+model ProductView {
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  productId String
+  product   Product  @relation(fields: [productId], references: [id])
+  last      DateTime @updatedAt
+
+  @@id([userId, productId])
+}
+
+model Photo {
+  id        String   @id
+  ownerId   String
+  public    Boolean
+  image     Bytes?
+  createdAt DateTime @default(now())
+
+  @@index([ownerId, createdAt])
+}

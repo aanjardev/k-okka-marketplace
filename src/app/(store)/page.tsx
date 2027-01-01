@@ -26,19 +26,20 @@ import {
   MessagesSquare,
 } from "@/components/icons";
 import { useRouter } from "next/navigation";
-import { products, merchants, slugify } from "@/lib/catalog";
+import { useMarket } from "@/components/market";
+import { slugify } from "@/lib/catalog";
 import { Address, useShop } from "./shop";
-function Timer() {
-  const [seconds, setSeconds] = useState(9900);
+function Timer({ until }: { until: Date }) {
+  const [seconds, setSeconds] = useState(0);
   useEffect(() => {
-    const end = Date.now() + 9900000;
+    const end = new Date(until).getTime();
     const id = setInterval(() => {
       const remaining = Math.ceil((end - Date.now()) / 1000);
       setSeconds(Math.max(0, remaining));
       if (remaining <= 0) clearInterval(id);
     }, 1000);
     return () => clearInterval(id);
-  }, []);
+  }, [until]);
   return (
     <span className="flex items-center gap-1 text-[11px] leading-[14px] font-bold tabular-nums">
       {[
@@ -78,7 +79,7 @@ const names = [
 ];
 const slides = [
   [
-    "Promo Spesial Bolu Pisang: Diskon s/d 20%",
+    "Bolu Pisang Cokelat Pilihan",
     "Nikmati bolu pisang lembut dengan taburan cokelat. Pilih paket favoritmu untuk teman ngopi atau bekal bersama keluarga.",
     "original",
   ],
@@ -94,10 +95,16 @@ const slides = [
   ],
 ];
 export default function Home() {
-  const { filter, show, setCoupon, coupon } = useShop();
+  const { content, vouchers } = useMarket();
+  const offer = vouchers.find((v) => !v.storeId && v.active && v.quota > 0);
+  const { products, merchants, filter, show, setCoupon, coupon } = useShop();
+  const sale = products.filter((p) => p.sale && p.end);
   const [slide, setSlide] = useState(0);
   const [sort, setSort] = useState("Untuk Anda");
-  const [title, desc, slug] = slides[slide];
+  const banner = content.filter((c) => c.kind === "banner" && c.active)[slide];
+  const [title, desc, slug] = banner
+    ? [banner.title, banner.body, products[slide]?.id]
+    : slides[slide];
   const [expanded, setExpanded] = useState(false);
   const tabs = [
     "Untuk Anda",
@@ -176,10 +183,10 @@ export default function Home() {
                   PEKAN PROMO
                 </span>
                 <span className="hidden rounded-full bg-white/15 px-3 py-1 md:inline">
-                  Cashback s/d Rp 100.000
+                  Pilihan toko lokal
                 </span>
                 <span className="line hidden rounded-full bg-white/15 px-3 py-1 md:flex">
-                  <Truck /> Gratis Ongkir Min. 0
+                  <Truck /> Pengiriman per toko
                 </span>
               </div>
               <h1 className="max-w-[80%] text-[26px] leading-[34px] font-extrabold md:max-w-xl md:text-4xl md:leading-[45px]">
@@ -191,7 +198,11 @@ export default function Home() {
               <div className="line pt-2">
                 <Link
                   className="action bg-white px-6 text-primary shadow-md hover:brightness-105 md:bg-promo md:text-white md:hover:bg-promo"
-                  href={`/product/${slug}`}
+                  href={
+                    products.some((p) => p.id === slug)
+                      ? `/product/${slug}`
+                      : "/products"
+                  }
                 >
                   Belanja Sekarang <ArrowRight />
                 </Link>
@@ -199,7 +210,7 @@ export default function Home() {
                   className="action hidden bg-white/15 hover:bg-white/25 md:flex"
                   href="#sale"
                 >
-                  Cek Flash Sale
+                  {sale.length ? "Cek Flash Sale" : "Cek Produk Pilihan"}
                 </a>
               </div>
             </div>
@@ -244,7 +255,11 @@ export default function Home() {
                       {i ? "PANDUAN PRAKTIS" : "FLASH COUPON"}
                     </b>
                     <h2 className="heading">
-                      {i ? "Paket Grosir Bolu" : "Diskon 10% Ekstra"}
+                      {i
+                        ? "Paket Grosir Bolu"
+                        : offer
+                          ? "Diskon " + offer.discount + "%"
+                          : "Promo Toko"}
                     </h2>
                   </div>
                   <span
@@ -256,11 +271,11 @@ export default function Home() {
                 <p className="mb-auto mt-1 text-[13px] leading-[18px] text-ink">
                   {i
                     ? "Sepuluh bungkus bolu untuk acara dan hampers."
-                    : "Khusus transaksi Official Store hari ini."}
+                    : "Cek syarat voucher saat checkout."}
                 </p>
                 <div className="row text-xs font-bold text-primary">
                   <span className={i ? "" : "font-medium text-ink"}>
-                    {i ? "Mulai Rp 200.000" : "KODE: HEMAT10"}
+                    {i ? "Mulai Rp 200.000" : (offer?.code ?? "Lihat promo")}
                   </span>
                   {i ? (
                     <Link
@@ -271,7 +286,9 @@ export default function Home() {
                     </Link>
                   ) : (
                     <button
-                      onClick={() => setCoupon(true)}
+                      onClick={() =>
+                        offer ? setCoupon(offer.code) : router.push("/promos")
+                      }
                       className="rounded-md bg-primary px-3 py-1 text-white"
                     >
                       {coupon ? "Diklaim" : "Klaim Kupon"}
@@ -326,28 +343,36 @@ export default function Home() {
           <div className="row mb-3 max-md:rounded-2xl max-md:bg-linear-to-r max-md:from-promo max-md:via-secondary max-md:to-promo max-md:p-3 md:mb-4">
             <h2 className="line flex-wrap text-white max-md:flex-col max-md:items-start md:text-ink">
               <span className="line text-lg font-extrabold md:rounded-lg md:bg-promo md:px-3 md:py-1.5 md:text-[13px] md:leading-4 md:text-white">
-                <Flame className="md:size-4!" /> FLASH SALE
+                <Flame className="md:size-4!" />{" "}
+                {sale.length ? "FLASH SALE" : "PRODUK PILIHAN"}
               </span>
               <span className="hidden text-xs text-ink md:inline">
-                Berakhir dalam:
+                {sale.length ? "Berakhir dalam" : "Dari berbagai toko"}
               </span>
-              <Timer />
+              {sale[0]?.end && <Timer until={sale[0].end} />}
             </h2>
             <button
               className="line text-xs font-bold text-white md:text-promo"
-              onClick={() => router.push("/flash-sale")}
+              onClick={() =>
+                router.push(sale.length ? "/flash-sale" : "/products")
+              }
             >
-              Lihat Semua<span className="hidden md:inline">Promo Kilat</span>{" "}
+              Lihat Semua
+              <span className="hidden md:inline">
+                {sale.length ? "Promo Kilat" : "Produk"}
+              </span>{" "}
               <ArrowRight />
             </button>
           </div>
 
           <div className="rail gap-3 pb-1 md:gap-4">
-            {products.slice(0, 6).map((p, i) => (
+            {(sale.length ? sale : products).slice(0, 6).map((p) => (
               <FlashCard
                 key={p.image}
                 p={p}
-                percent={[78, 92, 60, 45, 85, 50][i]}
+                percent={Math.round(
+                  (p.sold * 100) / Math.max(1, p.sold + p.variants[0].stock),
+                )}
               />
             ))}
           </div>
@@ -371,7 +396,7 @@ export default function Home() {
             </button>
           </div>
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            {merchants.map((m, i) => (
+            {merchants.slice(0, 4).map((m, i) => (
               <div key={m.name} className="panel flex flex-col gap-4 md:p-4">
                 <div className="line">
                   <span
@@ -389,9 +414,7 @@ export default function Home() {
                     <p className="muted">{m.line}</p>
                   </div>
                 </div>
-                <p className="text-xs text-ink">
-                  {m.followers} Pengikut • 99% Positif
-                </p>
+                <p className="text-xs text-ink">{m.followers} Pengikut</p>
                 <button
                   className="outline-btn mt-auto"
                   onClick={() => filter(m.name)}

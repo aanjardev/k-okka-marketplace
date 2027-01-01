@@ -4,13 +4,6 @@ import Image from "next/image";
 import { useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import {
-  products,
-  merchants,
-  categoryNames,
-  inCategory,
-  slugify,
-} from "@/lib/catalog";
-import {
   Heart,
   Ticket,
   MessagesSquare,
@@ -21,19 +14,24 @@ import {
 } from "@/components/icons";
 import { useShop } from "./shop";
 import { ProductCard } from "./product-card";
-import { useDemo } from "@/lib/demo";
+import { useMarket } from "@/components/market";
 export function Voucher() {
   const { coupon, setCoupon } = useShop();
+  const { vouchers } = useMarket();
+  const v = vouchers.find((v) => v.active && !v.storeId && v.quota > 0);
+  if (!v) return <p className="notice">Belum ada voucher platform aktif.</p>;
   return (
     <section className="row rounded-2xl bg-linear-to-br from-primary to-brand p-6 text-white">
       <div className="space-y-2">
         <b className="line text-mint">
-          <Ticket /> HEMAT10
+          <Ticket /> {v.code}
         </b>
         <h2 className="text-2xl font-extrabold">
-          Diskon 10% untuk semua paket
+          Diskon {v.discount}% untuk semua paket
         </h2>
-        <p>Tanpa minimum belanja · Satu voucher per pesanan</p>
+        <p>
+          Minimum Rp {v.minimum.toLocaleString("id-ID")} · Satu voucher per toko
+        </p>
       </div>
       {coupon ? (
         <Link href="/cart" className="outline-btn">
@@ -42,7 +40,7 @@ export function Voucher() {
       ) : (
         <button
           className="action bg-white text-primary"
-          onClick={() => setCoupon(true)}
+          onClick={() => setCoupon(v.code)}
         >
           Pakai voucher
         </button>
@@ -61,12 +59,25 @@ function Results({ view, slug }: { view: string; slug?: string }) {
   const q = useSearchParams().get("q")?.trim() || "";
   const [sort, setSort] = useState("Rekomendasi");
   const [official, setOfficial] = useState(false);
-  const [follow, setFollow] = useDemo("follow-" + slug, false);
-  const { favorites, favorite, setChatProduct } = useShop();
-  const shop = merchants.find((m) => slugify(m.name) === slug);
-  const cat = categoryNames.findIndex((c) => slugify(c) === slug);
+  const { user, run, categories } = useMarket();
+  const categoryNames = categories.map((c) => c.name);
+  const follow = user?.follows.some((f) => f.storeId === slug);
+  function setFollow(remove: boolean) {
+    if (!user) return login();
+    void run("follow", { id: slug, remove: !remove });
+  }
+  const { products, merchants, login, favorites, favorite, setChatProduct } =
+    useShop();
+  const [city, setCity] = useState("");
+  const [low, min] = useState("");
+  const [high, max] = useState("");
+  const [term, find] = useState("");
+  const [page, more] = useState(1);
+  const shop = view === "store" && merchants.find((m) => m.id === slug);
+  const cat =
+    view === "store" ? -1 : categories.findIndex((c) => c.id === slug);
   const title =
-    shop?.name ||
+    (shop && shop.name) ||
     categoryNames[cat] ||
     (
       {
@@ -79,13 +90,19 @@ function Results({ view, slug }: { view: string; slug?: string }) {
         "flash-sale": "Flash Sale",
       } as Record<string, string>
     )[view];
+  if (slug && !shop && cat < 0)
+    return <main className="desk">Halaman tidak tersedia</main>;
   const sale = view === "flash-sale";
   const items = products.filter(
-    (p, i) =>
+    (p) =>
       (!official || p.store.official) &&
       (!shop || p.store === shop) &&
-      (cat < 0 || inCategory(p, cat)) &&
-      (!sale || i < 6) &&
+      (cat < 0 || p.categoryId === slug) &&
+      (!sale || !!p.sale) &&
+      (!city || p.store.city === city) &&
+      p.price >= Number(low) &&
+      (!high || p.price <= Number(high)) &&
+      (p.name + " " + p.showcase).toLowerCase().includes(term.toLowerCase()) &&
       (view !== "wishlist" || favorites.includes(p.image)) &&
       (view !== "search" ||
         q
@@ -109,6 +126,15 @@ function Results({ view, slug }: { view: string; slug?: string }) {
           {shop ? "Toko" : "Kategori"}
         </Link>
       </nav>
+      {shop && shop.banner && (
+        <Image
+          width={1100}
+          height={240}
+          src={"/images/" + shop.banner + ".webp"}
+          alt={shop.name}
+          className="h-48 w-full rounded-xl object-cover"
+        />
+      )}
       <div
         className={
           shop || sale ? "row rounded-2xl bg-inverse p-6 text-white" : "row"
@@ -117,25 +143,42 @@ function Results({ view, slug }: { view: string; slug?: string }) {
         <div className="line min-w-0 gap-4">
           {shop && (
             <b className="grid shrink-0 size-16 place-items-center rounded-full bg-mint text-xl text-primary">
-              {shop.initials}
+              {shop.logo ? (
+                <Image
+                  src={"/images/" + shop.logo + ".webp"}
+                  width={64}
+                  height={64}
+                  className="rounded-full"
+                  alt=""
+                />
+              ) : (
+                shop.initials
+              )}
             </b>
           )}
           <div className="min-w-0">
             <h1 className="text-2xl font-extrabold wrap-anywhere">{title}</h1>
             {shop && (
               <p className="mt-2">
-                {shop.line} · {shop.city} · {shop.followers} pengikut
+                {shop.line} · {shop.hours} · {shop.city} · {shop.followers}{" "}
+                pengikut
               </p>
             )}
             {sale && (
-              <p className="mt-2 text-peach">
-                Hemat 20% · Harga sudah termasuk diskon
-              </p>
+              <p className="mt-2 text-peach">Harga sudah termasuk diskon</p>
             )}
           </div>
         </div>
         {shop ? (
           <div className="line">
+            <Link
+              href={
+                "/help/tickets?subject=" +
+                encodeURIComponent("Toko · " + shop.id)
+              }
+            >
+              Laporkan toko
+            </Link>
             <button className="action" onClick={() => setFollow(!follow)}>
               {follow ? "Mengikuti" : "+ Ikuti toko"}
             </button>
@@ -172,20 +215,25 @@ function Results({ view, slug }: { view: string; slug?: string }) {
             href="/flash-sale"
             className="row rounded-xl bg-peach p-5 font-bold text-secondary"
           >
-            Flash Sale · Lihat paket diskon 20% <ChevronRight />
+            Flash Sale · Lihat promo aktif <ChevronRight />
           </Link>
         </>
       )}
-      {view === "categories" ? (
+      {view === "categories" && !slug ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {categoryNames.map((c, i) => (
             <Link
               key={c}
-              href={"/categories/" + slugify(c)}
+              href={"/categories/" + categories[i].id}
               className="panel line gap-4 hover:ring-2 hover:ring-brand"
             >
               <Image
-                src={"/images/" + products[i].photo + ".webp"}
+                src={
+                  "/images/" +
+                  (products.find((p) => p.categoryId === categories[i].id)
+                    ?.photo ?? "original") +
+                  ".webp"
+                }
                 width={90}
                 height={90}
                 alt=""
@@ -194,7 +242,11 @@ function Results({ view, slug }: { view: string; slug?: string }) {
               <div>
                 <b>{c}</b>
                 <p className="muted">
-                  {products.filter((p) => inCategory(p, i)).length} produk
+                  {
+                    products.filter((p) => p.categoryId === categories[i].id)
+                      .length
+                  }{" "}
+                  produk
                 </p>
               </div>
               <ChevronRight className="ml-auto" />
@@ -206,7 +258,7 @@ function Results({ view, slug }: { view: string; slug?: string }) {
           {merchants.map((m) => (
             <Link
               key={m.name}
-              href={"/store/" + slugify(m.name)}
+              href={"/store/" + m.id}
               className="panel line gap-4"
             >
               <b className="rounded-full bg-mint p-4 text-primary">
@@ -236,7 +288,7 @@ function Results({ view, slug }: { view: string; slug?: string }) {
                 <Link
                   className="chip"
                   aria-current={cat === i ? "page" : undefined}
-                  href={"/categories/" + slugify(c)}
+                  href={"/categories/" + categories[i].id}
                   key={c}
                 >
                   {c}
@@ -270,9 +322,45 @@ function Results({ view, slug }: { view: string; slug?: string }) {
               ))}
             </select>
           </div>
+          <div className="grid gap-2 sm:grid-cols-4">
+            <input
+              className="field"
+              placeholder="Nama atau etalase"
+              onChange={(e) => find(e.target.value)}
+            />
+            <select
+              aria-label="Lokasi"
+              className="field"
+              onChange={(e) => setCity(e.target.value)}
+            >
+              <option value="">Semua kota</option>
+              {[...new Set(merchants.map((m) => m.city))].map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
+            <input
+              type="number"
+              min={0}
+              className="field"
+              placeholder="Harga minimum"
+              onChange={(e) => min(e.target.value)}
+            />
+            <input
+              type="number"
+              min={0}
+              className="field"
+              placeholder="Harga maksimum"
+              onChange={(e) => max(e.target.value)}
+            />
+          </div>
+          {items.length > page * 20 && (
+            <button className="outline-btn" onClick={() => more(page + 1)}>
+              Tampilkan lebih banyak
+            </button>
+          )}
           {items.length ? (
             <div className="product-grid">
-              {items.map((p) => (
+              {items.slice(0, page * 20).map((p) => (
                 <div key={p.image} className="relative grid">
                   <ProductCard p={p} />
                   <button
