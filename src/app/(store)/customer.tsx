@@ -135,10 +135,10 @@ export function Customer({ url, status }: { url: string; status?: string }) {
     );
   }
   return (
-    <main className="desk grid space-y-0 items-start gap-4 md:grid-cols-[265px_minmax(0,1fr)] md:gap-x-6 md:grid-rows-[auto_1fr]">
+    <main className="desk grid space-y-0 items-start gap-4 md:grid-cols-[265px_minmax(0,1fr)] md:gap-x-6 md:[--account-height:calc(100dvh-8.5rem)]">
       <aside
         className={
-          "panel min-w-0 p-3! md:row-span-2 md:block " +
+          "panel min-w-0 p-3! md:sticky md:top-[6.75rem] md:block md:max-h-(--account-height) md:overflow-y-auto md:overscroll-contain md:[scrollbar-width:thin] " +
           (home ? "order-2 md:order-none" : "hidden")
         }
       >
@@ -182,284 +182,297 @@ export function Customer({ url, status }: { url: string; status?: string }) {
           </button>
         </nav>
       </aside>
-      {home && (
-        <div className="min-w-0 space-y-4">
-          <h1 className="text-2xl font-extrabold">Akun Saya</h1>
-          <section className="panel">
-            <div className="row">
-              <h2 className="heading">
-                <Link href="/orders">Pesanan Saya</Link>
-              </h2>
-              <Link
-                className="line gap-0 text-xs font-bold text-primary"
-                href="/orders"
-              >
-                Lihat semua
-                <ChevronRight className="size-4" />
-              </Link>
-            </div>
-            <div className="mt-4 grid grid-cols-5 border-t border-surface-high pt-3">
-              {filters.map(({ id, label, icon: Icon, items }) => (
+      <div
+        key={url}
+        role="region"
+        aria-label={title}
+        className="contents md:block md:min-w-0 md:max-h-(--account-height) md:space-y-4 md:overflow-y-auto md:-mx-2 md:px-2 md:pb-1 md:[scrollbar-width:thin] print:max-h-none print:overflow-visible"
+      >
+        {home && (
+          <div className="min-w-0 space-y-4">
+            <h1 className="text-2xl font-extrabold">Akun Saya</h1>
+            <section className="panel">
+              <div className="row">
+                <h2 className="heading">
+                  <Link href="/orders">Pesanan Saya</Link>
+                </h2>
                 <Link
-                  key={id}
-                  href={"/orders?status=" + id}
-                  className="flex flex-col items-center gap-2 rounded-xl px-0.5 py-2 text-center text-[11px] leading-4 sm:text-xs font-semibold hover:bg-surface-low"
+                  className="line gap-0 text-xs font-bold text-primary"
+                  href="/orders"
                 >
-                  <span className="relative grid size-11 place-items-center rounded-full bg-mint/30 text-primary">
-                    <Icon className="size-6" />
-                    {items.length > 0 && (
-                      <span className="absolute -right-2 -top-1 min-w-5 rounded-full bg-brand px-1 text-xs font-bold leading-5 text-white">
-                        {items.length}
-                      </span>
-                    )}
-                  </span>
+                  Lihat semua
+                  <ChevronRight className="size-4" />
+                </Link>
+              </div>
+              <div className="mt-4 grid grid-cols-5 border-t border-surface-high pt-3">
+                {filters.map(({ id, label, icon: Icon, items }) => (
+                  <Link
+                    key={id}
+                    href={"/orders?status=" + id}
+                    className="flex flex-col items-center gap-2 rounded-xl px-0.5 py-2 text-center text-[11px] leading-4 sm:text-xs font-semibold hover:bg-surface-low"
+                  >
+                    <span className="relative grid size-11 place-items-center rounded-full bg-mint/30 text-primary">
+                      <Icon className="size-6" />
+                      {items.length > 0 && (
+                        <span className="absolute -right-2 -top-1 min-w-5 rounded-full bg-brand px-1 text-xs font-bold leading-5 text-white">
+                          {items.length}
+                        </span>
+                      )}
+                    </span>
+                    {label}
+                  </Link>
+                ))}
+              </div>
+            </section>
+            <div className="grid grid-cols-3 gap-2 md:gap-4">
+              {quick.map(([path, label, Icon, count]) => (
+                <Link
+                  key={path}
+                  href={path}
+                  className="panel flex flex-col items-center gap-2 px-1! text-xs font-bold hover:bg-mint/10 lg:flex-row lg:gap-3 lg:px-4! lg:text-sm"
+                >
+                  <Icon className="size-5 text-primary" />
                   {label}
+                  <span className="text-primary lg:ml-auto">{count}</span>
                 </Link>
               ))}
             </div>
-          </section>
-          <div className="grid grid-cols-3 gap-2 md:gap-4">
-            {quick.map(([path, label, Icon, count]) => (
-              <Link
-                key={path}
-                href={path}
-                className="panel flex flex-col items-center gap-2 px-1! text-xs font-bold hover:bg-mint/10 lg:flex-row lg:gap-3 lg:px-4! lg:text-sm"
-              >
-                <Icon className="size-5 text-primary" />
-                {label}
-                <span className="text-primary lg:ml-auto">{count}</span>
-              </Link>
-            ))}
           </div>
-        </div>
-      )}
-      <section
-        className={"min-w-0 space-y-4 " + (home ? "order-3 md:order-none" : "")}
-      >
-        {!home && (
-          <>
-            <Link
-              href="/account"
-              className="line text-sm font-bold text-primary md:hidden"
+        )}
+        <section
+          className={
+            "min-w-0 space-y-4 " + (home ? "order-3 md:order-none" : "")
+          }
+        >
+          {!home && (
+            <>
+              <Link
+                href="/account"
+                className="line text-sm font-bold text-primary md:hidden"
+              >
+                <ChevronLeft />
+                Akun Saya
+              </Link>
+              <h1 className="text-2xl font-extrabold">{title}</h1>
+            </>
+          )}
+          {home && (
+            <>
+              {orders.length > 0 && (
+                <>
+                  <h2 className="heading">Pesanan Terbaru</h2>
+                  <OrderCard checkout={orders[0]} />
+                </>
+              )}
+              <div className="row">
+                <Link
+                  className="outline-btn"
+                  href={profile.store ? "/seller" : "/seller/register"}
+                >
+                  {profile.store ? "Seller Center" : "Buka toko"}
+                </Link>
+                {profile.admin && <Link href="/admin">Admin Portal</Link>}
+              </div>
+            </>
+          )}
+          {url === "/orders" && (
+            <OrderList groups={orderTabs} status={status} />
+          )}
+          {url === "/account/addresses" && <AddressBook manage />}
+          {url === "/account/profile" && (
+            <form
+              className="panel form-stack"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void run(
+                  "profile",
+                  Object.fromEntries(new FormData(e.currentTarget)),
+                );
+              }}
             >
-              <ChevronLeft />
-              Akun Saya
-            </Link>
-            <h1 className="text-2xl font-extrabold">{title}</h1>
-          </>
-        )}
-        {home && (
-          <>
-            {orders.length > 0 && (
-              <>
-                <h2 className="heading">Pesanan Terbaru</h2>
-                <OrderCard checkout={orders[0]} />
-              </>
-            )}
-            <div className="row">
-              <Link
-                className="outline-btn"
-                href={profile.store ? "/seller" : "/seller/register"}
-              >
-                {profile.store ? "Seller Center" : "Buka toko"}
-              </Link>
-              {profile.admin && <Link href="/admin">Admin Portal</Link>}
-            </div>
-          </>
-        )}
-        {url === "/orders" && <OrderList groups={orderTabs} status={status} />}
-        {url === "/account/addresses" && <AddressBook manage />}
-        {url === "/account/profile" && (
-          <form
-            className="panel form-stack"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void run(
-                "profile",
-                Object.fromEntries(new FormData(e.currentTarget)),
-              );
-            }}
-          >
-            <label>
-              Nama
-              <input
-                required
-                className="field"
-                name="name"
-                defaultValue={profile.name}
-              />
-            </label>
-            <label>
-              Telepon
-              <input
-                required
-                className="field"
-                name="phone"
-                defaultValue={profile.phone}
-              />
-            </label>
-            <UploadPhoto
-              visible
-              label="Foto profil"
-              name="image"
-              initial={
-                profile.image?.startsWith("upload-") ? profile.image : null
-              }
-            />
-            <p>{profile.email}</p>
-            <button className="action">Simpan profil</button>
-          </form>
-        )}
-        {url === "/account/security" && (
-          <form
-            className="panel form-stack"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              const form = e.currentTarget;
-              try {
-                await authRequest("change-password", {
-                  ...Object.fromEntries(new FormData(form)),
-                  revokeOtherSessions: true,
-                });
-                form.reset();
-                say("Kata sandi diperbarui");
-              } catch {
-                say("Gagal mengubah kata sandi");
-              }
-            }}
-          >
-            <label>
-              Kata sandi lama
-              <input
-                className="field"
-                required
-                type="password"
-                name="currentPassword"
-              />
-            </label>
-            <label>
-              Kata sandi baru
-              <input
-                className="field"
-                required
-                minLength={8}
-                type="password"
-                name="newPassword"
-              />
-            </label>
-            <button className="action">Ubah kata sandi</button>
-          </form>
-        )}
-        {url === "/account/sessions" && (
-          <button
-            className="action"
-            onClick={async () => {
-              await authRequest("revoke-other-sessions", {});
-              say("Perangkat lain dikeluarkan");
-            }}
-          >
-            Keluar dari semua perangkat lain
-          </button>
-        )}
-        {url === "/account/history" && (
-          <section className="panel grid gap-4">
-            {profile.views.length
-              ? profile.views.map((v) => (
-                  <Link key={v.productId} href={"/product/" + v.productId}>
-                    {v.productId}
-                  </Link>
-                ))
-              : "Belum ada riwayat"}
-          </section>
-        )}
-        {url === "/account/notifications" && (
-          <label className="panel row">
-            Terima notifikasi dalam aplikasi
-            <input
-              type="checkbox"
-              checked={profile.alerts}
-              onChange={(e) => run("alerts", { enabled: e.target.checked })}
-            />
-          </label>
-        )}
-        {url.endsWith("notifications") && (
-          <div className="panel grid gap-3">
-            <button className="outline-btn" onClick={() => run("read")}>
-              Tandai semua dibaca
-            </button>
-            {profile.notices.length
-              ? profile.notices.map((n) => (
-                  <Link
-                    key={n.id}
-                    className={n.read ? "muted" : "notice"}
-                    href={n.href}
-                  >
-                    {n.title}
-                  </Link>
-                ))
-              : "Belum ada notifikasi"}
-          </div>
-        )}
-        {url === "/account/vouchers" && (
-          <>
-            <Voucher />
-            {vouchers
-              .filter((v) => v.active)
-              .map((v) => (
-                <div className="panel" key={v.code}>
-                  {v.code} · {v.discount}% · {v.storeId ?? "Semua toko"}
-                </div>
-              ))}
-          </>
-        )}
-        {url === "/account/following" && (
-          <div className="panel grid gap-3">
-            {profile.follows.length
-              ? profile.follows.map((f) => (
-                  <Link key={f.storeId} href={"/store/" + f.storeId}>
-                    {merchants.find((m) => m.id === f.storeId)?.name ??
-                      f.storeId}
-                  </Link>
-                ))
-              : "Belum mengikuti toko"}
-          </div>
-        )}
-        {[
-          "/account/reviews",
-          "/account/complaints",
-          "/account/returns",
-          "/account/refunds",
-        ].includes(url) && (
-          <div className="panel grid gap-4">
-            {!related.length && (
-              <p>
-                {url.endsWith("reviews")
-                  ? "Belum ada pesanan selesai."
-                  : "Belum ada pengajuan."}
-              </p>
-            )}
-            {related.map((o) => (
-              <Link
-                key={o.id}
-                className="outline-btn"
-                href={
-                  "/orders/" + o.id + (url.endsWith("reviews") ? "/review" : "")
+              <label>
+                Nama
+                <input
+                  required
+                  className="field"
+                  name="name"
+                  defaultValue={profile.name}
+                />
+              </label>
+              <label>
+                Telepon
+                <input
+                  required
+                  className="field"
+                  name="phone"
+                  defaultValue={profile.phone}
+                />
+              </label>
+              <UploadPhoto
+                visible
+                label="Foto profil"
+                name="image"
+                initial={
+                  profile.image?.startsWith("upload-") ? profile.image : null
                 }
-              >
-                {o.id} ·{" "}
-                {url.endsWith("refunds")
-                  ? rupiah(
-                      ["CANCELLED", "REFUNDED"].includes(o.status)
-                        ? o.amount
-                        : (o.issue?.refund ?? 0),
-                    )
-                  : (o.issue?.status ?? o.storeId)}
-              </Link>
-            ))}
-            <Link href="/orders">Semua pesanan</Link>
-          </div>
-        )}
-      </section>
+              />
+              <p>{profile.email}</p>
+              <button className="action">Simpan profil</button>
+            </form>
+          )}
+          {url === "/account/security" && (
+            <form
+              className="panel form-stack"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const form = e.currentTarget;
+                try {
+                  await authRequest("change-password", {
+                    ...Object.fromEntries(new FormData(form)),
+                    revokeOtherSessions: true,
+                  });
+                  form.reset();
+                  say("Kata sandi diperbarui");
+                } catch {
+                  say("Gagal mengubah kata sandi");
+                }
+              }}
+            >
+              <label>
+                Kata sandi lama
+                <input
+                  className="field"
+                  required
+                  type="password"
+                  name="currentPassword"
+                />
+              </label>
+              <label>
+                Kata sandi baru
+                <input
+                  className="field"
+                  required
+                  minLength={8}
+                  type="password"
+                  name="newPassword"
+                />
+              </label>
+              <button className="action">Ubah kata sandi</button>
+            </form>
+          )}
+          {url === "/account/sessions" && (
+            <button
+              className="action"
+              onClick={async () => {
+                await authRequest("revoke-other-sessions", {});
+                say("Perangkat lain dikeluarkan");
+              }}
+            >
+              Keluar dari semua perangkat lain
+            </button>
+          )}
+          {url === "/account/history" && (
+            <section className="panel grid gap-4">
+              {profile.views.length
+                ? profile.views.map((v) => (
+                    <Link key={v.productId} href={"/product/" + v.productId}>
+                      {v.productId}
+                    </Link>
+                  ))
+                : "Belum ada riwayat"}
+            </section>
+          )}
+          {url === "/account/notifications" && (
+            <label className="panel row">
+              Terima notifikasi dalam aplikasi
+              <input
+                type="checkbox"
+                checked={profile.alerts}
+                onChange={(e) => run("alerts", { enabled: e.target.checked })}
+              />
+            </label>
+          )}
+          {url.endsWith("notifications") && (
+            <div className="panel grid gap-3">
+              <button className="outline-btn" onClick={() => run("read")}>
+                Tandai semua dibaca
+              </button>
+              {profile.notices.length
+                ? profile.notices.map((n) => (
+                    <Link
+                      key={n.id}
+                      className={n.read ? "muted" : "notice"}
+                      href={n.href}
+                    >
+                      {n.title}
+                    </Link>
+                  ))
+                : "Belum ada notifikasi"}
+            </div>
+          )}
+          {url === "/account/vouchers" && (
+            <>
+              <Voucher />
+              {vouchers
+                .filter((v) => v.active)
+                .map((v) => (
+                  <div className="panel" key={v.code}>
+                    {v.code} · {v.discount}% · {v.storeId ?? "Semua toko"}
+                  </div>
+                ))}
+            </>
+          )}
+          {url === "/account/following" && (
+            <div className="panel grid gap-3">
+              {profile.follows.length
+                ? profile.follows.map((f) => (
+                    <Link key={f.storeId} href={"/store/" + f.storeId}>
+                      {merchants.find((m) => m.id === f.storeId)?.name ??
+                        f.storeId}
+                    </Link>
+                  ))
+                : "Belum mengikuti toko"}
+            </div>
+          )}
+          {[
+            "/account/reviews",
+            "/account/complaints",
+            "/account/returns",
+            "/account/refunds",
+          ].includes(url) && (
+            <div className="panel grid gap-4">
+              {!related.length && (
+                <p>
+                  {url.endsWith("reviews")
+                    ? "Belum ada pesanan selesai."
+                    : "Belum ada pengajuan."}
+                </p>
+              )}
+              {related.map((o) => (
+                <Link
+                  key={o.id}
+                  className="outline-btn"
+                  href={
+                    "/orders/" +
+                    o.id +
+                    (url.endsWith("reviews") ? "/review" : "")
+                  }
+                >
+                  {o.id} ·{" "}
+                  {url.endsWith("refunds")
+                    ? rupiah(
+                        ["CANCELLED", "REFUNDED"].includes(o.status)
+                          ? o.amount
+                          : (o.issue?.refund ?? 0),
+                      )
+                    : (o.issue?.status ?? o.storeId)}
+                </Link>
+              ))}
+              <Link href="/orders">Semua pesanan</Link>
+            </div>
+          )}
+        </section>
+      </div>
     </main>
   );
 }
