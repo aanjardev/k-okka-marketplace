@@ -28,11 +28,20 @@ for (const name of ["buyer", "seller1", "admin"]) {
         .toContain("original");
       await page.goto("/cart");
       await click("Masuk untuk checkout");
-    } else await page.goto("/login");
+    } else if (name === "seller1") {
+      await page.goto("/");
+      await page
+        .locator("header")
+        .getByRole("link", { name: "Masuk Seller" })
+        .click();
+      await expect(page).toHaveURL("/seller/login");
+    } else await page.goto("/admin/login");
     await page.locator("[name=email]").fill(name + "@example.test");
     await page.locator("[name=pass]").fill(process.env.SEED_PASSWORD!);
     await page.locator("form button.action").click();
-    await page.waitForURL(buyer ? "**/cart" : "**/account");
+    await page.waitForURL(
+      buyer ? "**/cart" : name === "seller1" ? "**/seller" : "**/admin",
+    );
     if (buyer) {
       await page.goto("/product/original");
       await click("Beli langsung");
@@ -70,3 +79,33 @@ for (const name of ["buyer", "seller1", "admin"]) {
     expect(errors).toEqual([]);
   });
 }
+
+test("pilihan masuk pelanggan dan seller", async ({ page }) => {
+  await page.goto("/");
+  const header = page.locator("header");
+  for (const width of [320, 390, 768, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(
+      header.getByRole("link", { name: "Masuk Seller" }),
+    ).toBeVisible();
+    await expect(
+      header.getByRole("link", { name: "Masuk Pelanggan" }),
+    ).toBeVisible();
+    expect(await header.evaluate((el) => el.scrollWidth)).toBeLessThanOrEqual(
+      width,
+    );
+  }
+  await header.getByRole("link", { name: "Masuk Pelanggan" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Masuk Pelanggan" }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Masuk sebagai seller" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Masuk Seller" }),
+  ).toBeVisible();
+  await page.goto("/seller/orders");
+  await page.getByRole("link", { name: "Masuk Seller" }).click();
+  await page.getByText("Lupa kata sandi?").click();
+  await page.getByText("Kembali ke halaman masuk").click();
+  await expect(page).toHaveURL(/seller\/login\?next=%2Fseller%2Forders/);
+});

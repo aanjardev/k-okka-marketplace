@@ -11,6 +11,7 @@ import {
   MessagesSquare,
   Search,
   ShoppingBag,
+  Store as StoreIcon,
   User,
   House,
   LayoutGrid,
@@ -236,7 +237,9 @@ export default function Store({ children }: { children: React.ReactNode }) {
     <Shop.Provider value={shop}>
       <div className="store pb-16 md:pb-0">
         <header className="sticky top-0 z-30 bg-white/95 shadow-xs backdrop-blur-xl">
-          <div className="wrap line h-16 gap-2 md:h-20 md:gap-6">
+          <div
+            className={`wrap line gap-2 md:h-20 md:gap-3 lg:gap-4 2xl:gap-6 ${!secure && !shop.signed ? "max-md:flex-wrap max-md:py-2.5" : "h-16"}`}
+          >
             <Link href="/" onClick={() => setQuery("")} className="shrink-0">
               <Image
                 width={126}
@@ -295,7 +298,7 @@ export default function Store({ children }: { children: React.ReactNode }) {
                   </Link>
                 </nav>
                 <form
-                  className="line min-w-0 flex-1 rounded-full bg-surface-low md:rounded-xl px-3 py-2.5 focus-within:ring-2 focus-within:ring-primary"
+                  className={`line min-w-0 flex-1 rounded-full bg-surface-low md:rounded-xl px-3 py-2.5 focus-within:ring-2 focus-within:ring-primary ${!shop.signed ? "max-md:order-last max-md:basis-full" : ""}`}
                   onSubmit={(e) => {
                     e.preventDefault();
                     filter(
@@ -323,14 +326,20 @@ export default function Store({ children }: { children: React.ReactNode }) {
                 >
                   <Truck />
                 </Link>
-                <Link aria-label="Chat" href="/chat">
+                <Link
+                  aria-label="Chat"
+                  href="/chat"
+                  className={shop.signed ? "" : "max-md:ml-auto"}
+                >
                   <MessagesSquare />
                 </Link>
                 <button
                   className={
-                    shop.read
-                      ? "relative"
-                      : "relative after:absolute after:-top-1 after:-right-1 after:size-2 after:rounded-full after:bg-destructive"
+                    !shop.signed
+                      ? "relative hidden md:block"
+                      : shop.read
+                        ? "relative"
+                        : "relative after:absolute after:-top-1 after:-right-1 after:size-2 after:rounded-full after:bg-destructive"
                   }
                   aria-label="Notifikasi"
                   onClick={alerts}
@@ -340,7 +349,11 @@ export default function Store({ children }: { children: React.ReactNode }) {
                 <Link
                   href="/cart"
                   aria-label={`Keranjang, ${count} barang`}
-                  className="relative"
+                  className={
+                    shop.signed
+                      ? "relative"
+                      : "relative hidden min-[360px]:block"
+                  }
                 >
                   <ShoppingBag />
                   {count > 0 && (
@@ -358,19 +371,45 @@ export default function Store({ children }: { children: React.ReactNode }) {
                     className={shop.favorites.length ? "text-destructive" : ""}
                   />
                 </button>
-                <button
-                  onClick={() => (shop.signed ? account() : shop.login())}
-                  className="line ml-1 md:border-l md:pl-4"
-                  aria-label="Akun"
-                >
-                  <span className="rounded-full bg-mint/30 p-1.5 text-primary ring-1 ring-mint">
-                    <User />
-                  </span>
-                  <b className="hidden max-w-28 truncate lg:block">
-                    {shop.signed ? shop.profile.name : "Masuk"}
-                  </b>
-                  <ChevronDown className="hidden lg:block" />
-                </button>
+                {!shop.signed ? (
+                  <div className="line shrink-0 gap-1.5 whitespace-nowrap md:border-l md:border-surface-high md:pl-3">
+                    <Link
+                      className="outline-btn gap-1 border border-primary/25 bg-white px-2 text-[11px] md:px-3 md:text-xs"
+                      href="/seller/login"
+                    >
+                      <StoreIcon className="hidden size-4! sm:inline-block" />
+                      Masuk Seller
+                    </Link>
+                    <Link
+                      className="action px-2.5 text-[11px] md:px-4 md:text-xs"
+                      href="/login"
+                      aria-label="Masuk Pelanggan"
+                      onClick={() => sessionStorage.removeItem("next")}
+                    >
+                      <span>
+                        Masuk
+                        <span className="hidden min-[365px]:inline">
+                          {" "}
+                          Pelanggan
+                        </span>
+                      </span>
+                    </Link>
+                  </div>
+                ) : (
+                  <button
+                    onClick={account}
+                    className="line ml-1 md:border-l md:pl-4"
+                    aria-label="Akun"
+                  >
+                    <span className="rounded-full bg-mint/30 p-1.5 text-primary ring-1 ring-mint">
+                      <User />
+                    </span>
+                    <b className="hidden max-w-28 truncate lg:block">
+                      {shop.profile.name}
+                    </b>
+                    <ChevronDown className="hidden lg:block" />
+                  </button>
+                )}
               </>
             )}
           </div>
@@ -445,8 +484,11 @@ export default function Store({ children }: { children: React.ReactNode }) {
                 <Link className="block" href="/admin/login">
                   Masuk Admin
                 </Link>
-                <Link className="block" href="/seller">
-                  Seller Center
+                <Link
+                  className="block"
+                  href={shop.signed ? "/seller" : "/seller/login"}
+                >
+                  {shop.signed ? "Seller Center" : "Masuk Seller"}
                 </Link>
                 <Link href="/chat" className="block">
                   Merchant Support
@@ -495,7 +537,7 @@ export default function Store({ children }: { children: React.ReactNode }) {
             <ShoppingBag />
             Keranjang ({count})
           </Link>
-          <button onClick={account}>
+          <button onClick={shop.signed ? account : shop.login}>
             <User />
             Akun
           </button>

@@ -18,7 +18,7 @@ Di terminal kedua jalankan `npm run worker` untuk kedaluwarsa pembayaran, penyel
 
 ## Akun lokal
 
-Masuk melalui [/login](http://localhost:3000/login) dengan nilai `SEED_PASSWORD` di `.env`. Gunakan profil browser terpisah untuk berganti peran. OTP akun baru tercetak di terminal server lokal. Jaga kerahasiaan log.
+Pilih [Masuk Pelanggan](http://localhost:3000/login), [Masuk Seller](http://localhost:3000/seller/login), atau [Masuk Admin](http://localhost:3000/admin/login) sesuai tujuan. Ketiga halaman memakai akun K-OkkA yang sama dengan hak akses sesuai peran. Gunakan nilai `SEED_PASSWORD` di `.env`. Gunakan profil browser terpisah untuk berganti peran. OTP akun baru tercetak di terminal server lokal. Jaga kerahasiaan log.
 
 | Peran | Email | Tujuan |
 |---|---|---|

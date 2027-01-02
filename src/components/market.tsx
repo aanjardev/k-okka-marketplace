@@ -38,17 +38,33 @@ export function Status({ value }: { value: string }) {
     </span>
   );
 }
-export function LoginRequired() {
+export function LoginRequired({
+  portal,
+}: { portal?: "seller" | "admin" } = {}) {
+  const path = usePathname();
+  const login =
+    portal === "seller"
+      ? "/seller/login" +
+        (path === "/seller" ? "" : "?next=" + encodeURIComponent(path))
+      : portal === "admin"
+        ? "/admin/login"
+        : "/login";
   return (
     <main className="desk">
       <section className="panel space-y-4">
         <h1 className="heading">Masuk untuk melanjutkan</h1>
         <Link
-          href="/login"
+          href={login}
           className="action"
-          onClick={() => sessionStorage.setItem("next", location.pathname)}
+          onClick={() => {
+            if (!portal) sessionStorage.setItem("next", location.pathname);
+          }}
         >
-          Masuk
+          {portal === "seller"
+            ? "Masuk Seller"
+            : portal === "admin"
+              ? "Masuk Admin"
+              : "Masuk"}
         </Link>
       </section>
     </main>

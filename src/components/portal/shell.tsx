@@ -71,7 +71,7 @@ const entries = [
 export function Portal({ base, path }: { base: string; path: string }) {
   const seller = base === "/seller";
   const { user, local } = useMarket();
-  if (!user) return <LoginRequired />;
+  if (!user) return <LoginRequired portal={seller ? "seller" : "admin"} />;
   if (seller && user.staff?.store.state === "ACTIVE")
     return (
       <main className="desk">

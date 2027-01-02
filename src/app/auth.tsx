@@ -1,12 +1,13 @@
 "use client";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Lock, ArrowRight } from "@/components/icons";
+import { Lock, ArrowRight, Store, User } from "@/components/icons";
 import { authRequest, useMarket } from "@/components/market";
 const titles: Record<string, string> = {
-  login: "Masuk",
+  login: "Masuk Pelanggan",
+  seller: "Masuk Seller",
   register: "Buat akun",
   verify: "Verifikasi email",
   "forgot-password": "Lupa kata sandi",
@@ -16,6 +17,27 @@ const titles: Record<string, string> = {
 };
 export default function Auth({ view: v }: { view: string }) {
   const router = useRouter();
+  const params = useSearchParams();
+  const seller = v === "seller";
+  const sellerFlow =
+    seller ||
+    (["register", "verify", "forgot-password", "reset-password"].includes(v) &&
+      params.get("seller") === "1");
+  const returnTo = params.get("next");
+  const destination =
+    returnTo &&
+    /^\/seller\/[a-z0-9/-]+$/i.test(returnTo) &&
+    returnTo !== "/seller/login"
+      ? returnTo
+      : "/seller";
+  function authPath(path: string) {
+    if (!sellerFlow) return path;
+    const query = new URLSearchParams();
+    if (path === "/login") path = "/seller/login";
+    else query.set("seller", "1");
+    if (destination !== "/seller") query.set("next", destination);
+    return path + (query.size ? "?" + query : "");
+  }
   const { google, local } = useMarket();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -40,7 +62,7 @@ export default function Auth({ view: v }: { view: string }) {
           password,
         });
         sessionStorage.setItem("email", email);
-        router.push("/verify");
+        router.push(authPath("/verify"));
         return;
       }
       if (forgot) {
@@ -49,7 +71,7 @@ export default function Auth({ view: v }: { view: string }) {
           type: "forget-password",
         });
         sessionStorage.setItem("email", email);
-        router.push("/reset-password");
+        router.push(authPath("/reset-password"));
         return;
       }
       if (reset || verify) {
@@ -59,10 +81,15 @@ export default function Auth({ view: v }: { view: string }) {
           reset ? "email-otp/reset-password" : "email-otp/verify-email",
           { email, password, otp: f.get("code") },
         );
-        router.replace("/login");
+        router.replace(authPath("/login"));
         return;
       }
       await authRequest("sign-in/email", { email, password });
+      if (seller || admin) {
+        sessionStorage.removeItem("next");
+        location.assign(admin ? "/admin" : destination);
+        return;
+      }
       const cart = JSON.parse(sessionStorage.getItem("kokka:guest") || "{}");
       if (Object.keys(cart).length) {
         const result = await fetch("/api/market", {
@@ -75,13 +102,13 @@ export default function Auth({ view: v }: { view: string }) {
       const next = sessionStorage.getItem("next") || "/account";
       sessionStorage.removeItem("next");
       location.assign(
-        admin
-          ? "/admin"
-          : /^\/checkout\?buy=[a-z0-9_-]+&qty=[1-9]\d?$/i.test(next)
+        /^\/checkout\?buy=[a-z0-9_-]+&qty=[1-9]\d?$/i.test(next)
+          ? next
+          : /^\/[a-z0-9/-]+$/i.test(next) &&
+              !/^\/(?:seller|admin)(?:\/|$)/i.test(next) &&
+              !next.startsWith("//")
             ? next
-            : /^\/[a-z0-9/-]+$/i.test(next) && !next.startsWith("//")
-              ? next
-              : "/account",
+            : "/account",
       );
     } catch (e) {
       setError(e instanceof Error ? e.message : "Gagal terhubung");
@@ -101,12 +128,14 @@ export default function Auth({ view: v }: { view: string }) {
         />
         <div className="absolute inset-0 flex flex-col justify-end bg-linear-to-t from-inverse via-inverse/25 to-transparent p-12 text-white">
           <span className="font-bold tracking-widest text-mint">
-            K-OKKA MARKETPLACE
+            {sellerFlow ? "K-OKKA SELLER CENTER" : "K-OKKA MARKETPLACE"}
           </span>
           <p className="mt-4 max-w-md text-4xl leading-tight font-extrabold">
-            {admin
-              ? "Kelola toko dan pesanan dalam satu tempat."
-              : "Bolu pisang untuk setiap momen."}
+            {sellerFlow
+              ? "Kelola produk, pesanan, dan penjualan toko Anda."
+              : admin
+                ? "Kelola toko dan pesanan dalam satu tempat."
+                : "Bolu pisang untuk setiap momen."}
           </p>
         </div>
       </aside>
@@ -130,13 +159,23 @@ export default function Auth({ view: v }: { view: string }) {
         ) : (
           <>
             <p className="notice line">
-              <Lock />
+              {sellerFlow ? (
+                <Store className="shrink-0" />
+              ) : (
+                <Lock className="shrink-0" />
+              )}
               {verify || reset
                 ? "Masukkan kode 6 digit. " +
                   (local
                     ? "Mode lokal, lihat terminal server."
                     : "Periksa email Anda.")
-                : "Akun K-OkkA untuk belanja dan mengelola toko."}
+                : sellerFlow
+                  ? reg
+                    ? "Buat akun K-OkkA untuk mulai membuka toko."
+                    : "Gunakan email pemilik atau staf toko untuk masuk ke Seller Center."
+                  : admin
+                    ? "Khusus administrator K-OkkA."
+                    : "Masuk untuk berbelanja dan melacak pesanan Anda."}
             </p>
             <form
               className="form-stack"
@@ -212,8 +251,10 @@ export default function Auth({ view: v }: { view: string }) {
                     <button type="button" onClick={() => toggle(!show)}>
                       {show ? "Sembunyikan" : "Lihat"} kata sandi
                     </button>
-                    {v === "login" && (
-                      <Link href="/forgot-password">Lupa kata sandi?</Link>
+                    {(v === "login" || seller) && (
+                      <Link href={authPath("/forgot-password")}>
+                        Lupa kata sandi?
+                      </Link>
                     )}
                   </div>
                 </>
@@ -251,13 +292,13 @@ export default function Auth({ view: v }: { view: string }) {
                 Kirim ulang kode
               </button>
             )}
-            {google && v === "login" && (
+            {google && (v === "login" || seller) && (
               <button
                 className="outline-btn w-full"
                 onClick={async () => {
                   const response = await authRequest("sign-in/social", {
                     provider: "google",
-                    callbackURL: "/account",
+                    callbackURL: seller ? destination : "/account",
                   });
                   location.assign(response.url);
                 }}
@@ -267,14 +308,31 @@ export default function Auth({ view: v }: { view: string }) {
             )}
             <Link
               className="block text-center font-bold text-primary"
-              href={admin ? "/" : v === "login" ? "/register" : "/login"}
+              href={
+                admin
+                  ? "/"
+                  : authPath(v === "login" || seller ? "/register" : "/login")
+              }
             >
               {admin
                 ? "Kembali ke toko"
-                : v === "login"
-                  ? "Belum punya akun? Daftar"
-                  : "Kembali ke halaman masuk"}
+                : seller
+                  ? "Belum punya akun? Daftar untuk berjualan"
+                  : v === "login"
+                    ? "Belum punya akun? Daftar"
+                    : "Kembali ke halaman masuk"}
             </Link>
+            {(seller || v === "login") && (
+              <div className="border-t border-surface-high pt-5">
+                <Link
+                  className="outline-btn w-full"
+                  href={seller ? "/login" : "/seller/login"}
+                >
+                  {seller ? <User /> : <Store />}
+                  {seller ? "Masuk sebagai pelanggan" : "Masuk sebagai seller"}
+                </Link>
+              </div>
+            )}
           </>
         )}
       </section>
