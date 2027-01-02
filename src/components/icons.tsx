@@ -1,3 +1,7 @@
+import SupportAsset from "@material-symbols/svg-400/outlined/support_agent.svg";
+import ReturnBoxAsset from "@material-symbols/svg-400/outlined/assignment_return.svg";
+import DevicesAsset from "@material-symbols/svg-400/outlined/devices.svg";
+import HistoryAsset from "@material-symbols/svg-400/outlined/history.svg";
 import BellAsset from "@material-symbols/svg-400/outlined/notifications.svg";
 import TruckAsset from "@material-symbols/svg-400/outlined/local_shipping.svg";
 import MessagesSquareAsset from "@material-symbols/svg-400/outlined/forum.svg";
@@ -127,3 +131,7 @@ export const Filter = symbol(FilterAsset);
 export const Paperclip = symbol(PaperclipAsset);
 export const Zoom = symbol(ZoomAsset);
 export const Share = symbol(ShareAsset);
+export const History = symbol(HistoryAsset);
+export const Devices = symbol(DevicesAsset);
+export const ReturnBox = symbol(ReturnBoxAsset);
+export const Support = symbol(SupportAsset);

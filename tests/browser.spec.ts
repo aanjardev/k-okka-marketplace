@@ -170,3 +170,31 @@ test("login bisa dicoba ulang setelah koneksi terputus", async ({ page }) => {
   await submit.click();
   await page.waitForURL("**/account");
 });
+
+test("menu akun pembeli dan filter pesanan", async ({ page }) => {
+  expect(process.env.MARKET_MODE).toBe("local");
+  expect(process.env.BETTER_AUTH_URL).toBe(origin);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/login");
+  await page.locator("[name=email]").fill("buyer@example.test");
+  await page.locator("[name=pass]").fill(process.env.SEED_PASSWORD!);
+  await page.locator("form button.action").click();
+  await page.waitForURL("**/account");
+  const main = page.getByRole("main");
+  await main.getByRole("link", { name: /Dikirim/ }).click();
+  await expect(page).toHaveURL(/orders\?status=dikirim$/);
+  await expect(main.locator("nav [aria-current=page]:visible")).toContainText(
+    "Dikirim",
+  );
+  await main.getByRole("link", { name: "Akun Saya" }).click();
+  const nav = page.getByRole("navigation", { name: "Menu akun" });
+  await nav.getByText("Pengaturan Akun").click();
+  await nav.getByText("Alamat Pengiriman").click();
+  await expect(page).toHaveURL(/account\/addresses$/);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(nav.getByText("Alamat Pengiriman")).toBeVisible();
+  await nav.getByText("Bantuan & Retur").click();
+  await expect(nav.getByText("Pengembalian Dana")).toBeVisible();
+  await nav.getByText("Aktivitas Belanja").click();
+  await expect(nav.getByText("Toko Diikuti")).toBeVisible();
+});

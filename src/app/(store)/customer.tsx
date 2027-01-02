@@ -15,6 +15,21 @@ import { useShop } from "./shop";
 
 import {
   User,
+  ShoppingBag,
+  Store,
+  Settings,
+  ChevronDown,
+  ChevronRight,
+  ChevronLeft,
+  Wallet,
+  Truck,
+  CheckCircle2,
+  Boxes,
+  MessageCircle,
+  History,
+  Devices,
+  ReturnBox,
+  Support,
   MapPin,
   Lock,
   Package,
@@ -27,26 +42,65 @@ import {
 } from "@/components/icons";
 import { Voucher } from "./discover";
 
-const menu = [
+const primary = [
   ["/account", "Ringkasan", LayoutDashboard],
-  ["/account/profile", "Profil Saya", User],
-  ["/account/addresses", "Alamat Pengiriman", MapPin],
-  ["/account/security", "Keamanan", Lock],
   ["/orders", "Pesanan Saya", Package],
-  ["/account/reviews", "Ulasan Saya", Star],
-  ["/account/vouchers", "Voucher Saya", Ticket],
-  ["/wishlist", "Wishlist", Heart],
-  ["/account/history", "Terakhir Dilihat", Package],
-  ["/help/tickets", "Tiket Bantuan", Ticket],
-  ["/account/notifications", "Preferensi Notifikasi", Bell],
   ["/notifications", "Notifikasi", Bell],
-  ["/account/following", "Toko Diikuti", Heart],
-  ["/account/sessions", "Perangkat", Lock],
-  ["/account/complaints", "Komplain", Package],
-  ["/account/returns", "Retur", Package],
-  ["/account/refunds", "Pengembalian Dana", Ticket],
 ] as const;
-export function Customer({ url }: { url: string }) {
+const groups = [
+  {
+    label: "Aktivitas Belanja",
+    icon: ShoppingBag,
+    links: [
+      ["/wishlist", "Wishlist", Heart],
+      ["/account/vouchers", "Voucher Saya", Ticket],
+      ["/account/reviews", "Ulasan Saya", Star],
+      ["/account/history", "Terakhir Dilihat", History],
+      ["/account/following", "Toko Diikuti", Store],
+    ],
+  },
+  {
+    label: "Bantuan & Retur",
+    icon: Support,
+    links: [
+      ["/help", "Pusat Bantuan", Support],
+      ["/help/tickets", "Tiket Bantuan", Ticket],
+      ["/account/complaints", "Komplain", MessageCircle],
+      ["/account/returns", "Retur", ReturnBox],
+      ["/account/refunds", "Pengembalian Dana", Wallet],
+    ],
+  },
+  {
+    label: "Pengaturan Akun",
+    icon: Settings,
+    links: [
+      ["/account/profile", "Profil Saya", User],
+      ["/account/addresses", "Alamat Pengiriman", MapPin],
+      ["/account/security", "Keamanan", Lock],
+      ["/account/sessions", "Perangkat", Devices],
+      ["/account/notifications", "Preferensi Notifikasi", Bell],
+    ],
+  },
+] as const;
+const menu = [...primary, ...groups.flatMap((g) => [...g.links])];
+const stages = [
+  { id: "bayar", label: "Belum Bayar", icon: Wallet, states: ["WAITING"] },
+  {
+    id: "diproses",
+    label: "Diproses",
+    icon: Package,
+    states: ["NEW", "PROCESSING", "PACKED"],
+  },
+  { id: "dikirim", label: "Dikirim", icon: Truck, states: ["SHIPPED"] },
+  { id: "diterima", label: "Diterima", icon: Boxes, states: ["DELIVERED"] },
+  {
+    id: "selesai",
+    label: "Selesai",
+    icon: CheckCircle2,
+    states: ["DONE"],
+  },
+];
+export function Customer({ url, status }: { url: string; status?: string }) {
   const { user: profile, run, purchases: orders, say, vouchers } = useMarket();
   const { favorites, merchants } = useShop();
 
@@ -64,61 +118,170 @@ export function Customer({ url }: { url: string }) {
     ),
   );
   const title = menu.find(([path]) => path === url)?.[1];
+  const home = url === "/account";
+  const unread = profile.notices.filter((n) => !n.read).length;
+  const filters = stages.map((stage) => ({
+    ...stage,
+    items: orders.filter((c) =>
+      c.orders.some((o) => stage.states.includes(o.status)),
+    ),
+  }));
+  const active = filters.find((f) => f.id === status);
+  const visible = active?.items ?? orders;
+  const quick = [
+    ["/wishlist", "Wishlist", Heart, favorites.length],
+    [
+      "/account/vouchers",
+      "Voucher",
+      Ticket,
+      vouchers.filter((v) => v.active && v.quota > 0).length,
+    ],
+    ["/account/addresses", "Alamat", MapPin, profile.addresses.length],
+  ] as const;
+  function item([path, label, Icon]: (typeof menu)[number]) {
+    return (
+      <Link
+        key={path}
+        href={path}
+        aria-current={path === url ? "page" : undefined}
+        className={
+          "line min-h-11 rounded-lg px-3 text-[13px] font-semibold hover:bg-surface-low aria-[current=page]:bg-mint/30 aria-[current=page]:text-primary " +
+          (path === "/orders" ? "font-extrabold text-primary " : "") +
+          (path === "/orders" || path === "/account" ? "max-md:hidden" : "")
+        }
+      >
+        <Icon className="size-[18px]" />
+        {label}
+        {path === "/notifications" && unread > 0 && (
+          <span className="ml-auto rounded-full bg-primary px-2 text-xs text-white">
+            {unread}
+          </span>
+        )}
+      </Link>
+    );
+  }
   return (
-    <main className="desk grid items-start gap-5 md:grid-cols-[245px_minmax(0,1fr)]">
-      <aside className="panel min-w-0 space-y-4 md:sticky md:top-24">
-        <div className="line">
+    <main className="desk grid space-y-0 items-start gap-4 md:grid-cols-[265px_minmax(0,1fr)] md:gap-x-6 md:grid-rows-[auto_1fr]">
+      <aside
+        className={
+          "panel min-w-0 p-3! md:row-span-2 md:block " +
+          (home ? "order-2 md:order-none" : "hidden")
+        }
+      >
+        <Link
+          href="/account/profile"
+          className="line border-b border-surface-high px-2 pb-4 pt-1"
+        >
           <User className="size-11 rounded-full bg-mint/50 p-3 text-primary" />
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <b className="block truncate">{profile.name}</b>
             <p className="muted truncate">{profile.email}</p>
           </div>
-        </div>
-        <nav className="rail gap-1 md:grid">
-          {menu.map(([path, label, Icon]) => (
-            <Link
-              key={path}
-              href={path}
-              className={
-                "line rounded-lg px-3 py-2.5 text-xs font-bold whitespace-nowrap hover:bg-surface-low " +
-                (path === url ? "bg-mint/30 text-primary" : "")
-              }
-            >
-              <Icon className="size-4" />
-              {label}
-            </Link>
-          ))}
-          <button className="line p-3 text-destructive" onClick={logout}>
-            <LogOut />
+          <ChevronRight className="size-4 text-subtle" />
+        </Link>
+        <nav aria-label="Menu akun" className="mt-2">
+          {primary.map(item)}
+          <div className="my-2 space-y-1 border-y border-surface-high py-2">
+            {groups.map(({ label, icon: Icon, links }) => (
+              <details
+                className="group"
+                key={label}
+                open={links.some(([p]) => p === url)}
+              >
+                <summary className="line min-h-11 cursor-pointer list-none rounded-lg px-3 text-[13px] font-bold hover:bg-surface-low [&::-webkit-details-marker]:hidden">
+                  <Icon className="size-[18px]" />
+                  {label}
+                  <ChevronDown className="ml-auto size-4 transition-transform group-open:rotate-180" />
+                </summary>
+                <div className="ml-5 border-l border-surface-high pl-1">
+                  {links.map(item)}
+                </div>
+              </details>
+            ))}
+          </div>
+          <button
+            className="line w-full rounded-lg p-3 text-[13px] font-semibold text-destructive hover:bg-surface-low"
+            onClick={logout}
+          >
+            <LogOut className="size-[18px]" />
             Keluar
           </button>
         </nav>
       </aside>
-      <section className="min-w-0 space-y-5">
-        <h1 className="text-2xl font-extrabold">{title}</h1>
-        {url === "/account" && (
-          <>
-            <div className="grid grid-cols-3 gap-2">
-              {menu
-                .filter(([p]) =>
-                  ["/orders", "/wishlist", "/account/vouchers"].includes(p),
-                )
-                .map(([p, label, Icon]) => (
-                  <Link key={p} href={p} className="panel grid gap-2 text-xs">
-                    <Icon className="text-brand" />
-                    <b className="text-xl">
-                      {p === "/wishlist"
-                        ? favorites.length
-                        : p === "/orders"
-                          ? orders.length
-                          : vouchers.filter((v) => v.active).length}
-                    </b>
-                    {label}
-                  </Link>
-                ))}
+      {home && (
+        <div className="min-w-0 space-y-4">
+          <h1 className="text-2xl font-extrabold">Akun Saya</h1>
+          <section className="panel">
+            <div className="row">
+              <h2 className="heading">
+                <Link href="/orders">Pesanan Saya</Link>
+              </h2>
+              <Link
+                className="line gap-0 text-xs font-bold text-primary"
+                href="/orders"
+              >
+                Lihat semua
+                <ChevronRight className="size-4" />
+              </Link>
             </div>
-            {orders.length > 0 && <OrderCard checkout={orders[0]} />}
-            <Voucher />
+            <div className="mt-4 grid grid-cols-5 border-t border-surface-high pt-3">
+              {filters.map(({ id, label, icon: Icon, items }) => (
+                <Link
+                  key={id}
+                  href={"/orders?status=" + id}
+                  className="flex flex-col items-center gap-2 rounded-xl px-0.5 py-2 text-center text-[11px] leading-4 sm:text-xs font-semibold hover:bg-surface-low"
+                >
+                  <span className="relative grid size-11 place-items-center rounded-full bg-mint/30 text-primary">
+                    <Icon className="size-6" />
+                    {items.length > 0 && (
+                      <span className="absolute -right-2 -top-1 min-w-5 rounded-full bg-brand px-1 text-xs font-bold leading-5 text-white">
+                        {items.length}
+                      </span>
+                    )}
+                  </span>
+                  {label}
+                </Link>
+              ))}
+            </div>
+          </section>
+          <div className="grid grid-cols-3 gap-2 md:gap-4">
+            {quick.map(([path, label, Icon, count]) => (
+              <Link
+                key={path}
+                href={path}
+                className="panel flex flex-col items-center gap-2 px-1! text-xs font-bold hover:bg-mint/10 lg:flex-row lg:gap-3 lg:px-4! lg:text-sm"
+              >
+                <Icon className="size-5 text-primary" />
+                {label}
+                <span className="text-primary lg:ml-auto">{count}</span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+      <section
+        className={"min-w-0 space-y-4 " + (home ? "order-3 md:order-none" : "")}
+      >
+        {!home && (
+          <>
+            <Link
+              href="/account"
+              className="line text-sm font-bold text-primary md:hidden"
+            >
+              <ChevronLeft />
+              Akun Saya
+            </Link>
+            <h1 className="text-2xl font-extrabold">{title}</h1>
+          </>
+        )}
+        {home && (
+          <>
+            {orders.length > 0 && (
+              <>
+                <h2 className="heading">Pesanan Terbaru</h2>
+                <OrderCard checkout={orders[0]} />
+              </>
+            )}
             <div className="row">
               <Link
                 className="outline-btn"
@@ -127,18 +290,43 @@ export function Customer({ url }: { url: string }) {
                 {profile.store ? "Seller Center" : "Buka toko"}
               </Link>
               {profile.admin && <Link href="/admin">Admin Portal</Link>}
-              <Link href="/help">Pusat Bantuan</Link>
             </div>
           </>
         )}
-        {url === "/orders" &&
-          (orders.length ? (
-            orders.map((c) => <OrderCard key={c.id} checkout={c} />)
-          ) : (
-            <Link className="action" href="/products">
-              Mulai belanja
-            </Link>
-          ))}
+        {url === "/orders" && (
+          <>
+            <nav aria-label="Status pesanan" className="flex flex-wrap gap-2">
+              <Link
+                href="/orders"
+                className="chip"
+                aria-current={!active ? "page" : undefined}
+              >
+                Semua
+              </Link>
+              {filters.map((f) => (
+                <Link
+                  key={f.id}
+                  className="chip"
+                  aria-current={active === f ? "page" : undefined}
+                  href={"/orders?status=" + f.id}
+                >
+                  {f.label} ({f.items.length})
+                </Link>
+              ))}
+            </nav>
+            {visible.length ? (
+              visible.map((c) => <OrderCard key={c.id} checkout={c} />)
+            ) : active ? (
+              <div className="panel text-center">
+                Tidak ada pesanan dengan status ini.
+              </div>
+            ) : (
+              <Link className="action" href="/products">
+                Mulai belanja
+              </Link>
+            )}
+          </>
+        )}
         {url === "/account/addresses" && <AddressBook manage />}
         {url === "/account/profile" && (
           <form
