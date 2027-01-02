@@ -23,7 +23,17 @@ async function race() {
   });
   const addresses = await Promise.all(
     users.map((u) =>
-      db.address.create({ data: { detail: "Lokasi uji " + id, userId: u.id } }),
+      db.address.create({
+        data: {
+          detail: "Lokasi uji " + id,
+          userId: u.id,
+          recipient: "Uji stok",
+          phone: "081200000000",
+          village: "31.73.05.1001",
+          region: "Kebon Jeruk",
+          postal: "11530",
+        },
+      }),
     ),
   );
   try {

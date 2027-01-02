@@ -1,3 +1,4 @@
+import { regions } from "../src/server/regions";
 import "dotenv/config";
 import { db, local } from "../src/server/db";
 import { auth } from "../src/server/auth";
@@ -31,12 +32,21 @@ async function seed() {
       data: { superAdmin: true },
     });
   const buyer = await account("buyer", "Alex");
-  const detail = "Rumah · Jalan Contoh 1, Jakarta Barat 11530";
-  await db.address.upsert({
-    where: { userId_detail: { userId: buyer.id, detail } },
-    create: { userId: buyer.id, detail, main: true },
-    update: {},
-  });
+  if (!(await db.address.count({ where: { userId: buyer.id } }))) {
+    const village = "31.73.05.1001";
+    await db.address.create({
+      data: {
+        userId: buyer.id,
+        detail: "Jalan Contoh No. 1",
+        recipient: buyer.name,
+        phone: "081200000000",
+        village,
+        region: (await regions()).get(village)!.name,
+        postal: "11530",
+        main: true,
+      },
+    });
+  }
   for (const name of categoryNames)
     await db.category.upsert({
       where: { name },

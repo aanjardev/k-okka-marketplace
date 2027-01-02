@@ -80,14 +80,21 @@ model Verification {
 }
 
 model Address {
-  postal String?
-  id     String  @id @default(cuid())
-  userId String
-  user   User    @relation(fields: [userId], references: [id])
-  detail String
-  main   Boolean @default(false)
+  label     String  @default("Rumah")
+  recipient String  @default("")
+  phone     String  @default("")
+  village   String  @default("")
+  region    String  @default("")
+  notes     String  @default("")
+  version   Int     @default(1)
+  postal    String?
+  id        String  @id @default(cuid())
+  userId    String
+  user      User    @relation(fields: [userId], references: [id])
+  detail    String
+  main      Boolean @default(false)
 
-  @@unique([userId, detail])
+  @@unique([userId, village, detail, recipient])
 }
 
 enum StoreState {

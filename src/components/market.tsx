@@ -143,6 +143,7 @@ function useStateMarket(initial: MarketData) {
     action: string,
     params: object = {},
     success = "Perubahan disimpan",
+    onError?: (message: string) => void,
   ): Promise<string | false> {
     try {
       const res = await fetch("/api/market", {
@@ -156,7 +157,7 @@ function useStateMarket(initial: MarketData) {
       if (success) say(success);
       return result.id ?? "ok";
     } catch (e) {
-      say(e instanceof Error ? e.message : "Periksa koneksi");
+      (onError ?? say)(e instanceof Error ? e.message : "Periksa koneksi");
       return false;
     }
   }

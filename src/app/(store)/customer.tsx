@@ -10,7 +10,7 @@ import { rupiah } from "@/lib/catalog";
 import { OrderCard } from "./transaction";
 import Link from "next/link";
 
-import { useState } from "react";
+import { AddressBook } from "./addresses";
 import { useShop } from "./shop";
 
 import {
@@ -49,7 +49,7 @@ const menu = [
 export function Customer({ url }: { url: string }) {
   const { user: profile, run, purchases: orders, say, vouchers } = useMarket();
   const { favorites, merchants } = useShop();
-  const [edit, setEdit] = useState("");
+
   if (!profile) return <LoginRequired />;
   const related = orders.flatMap((c) =>
     c.orders.filter((o) =>
@@ -139,90 +139,7 @@ export function Customer({ url }: { url: string }) {
               Mulai belanja
             </Link>
           ))}
-        {url === "/account/addresses" && (
-          <>
-            <div className="row">
-              <button className="action" onClick={() => setEdit("new")}>
-                Tambah alamat
-              </button>
-              <Link className="outline-btn" href="/checkout">
-                Kembali ke checkout
-              </Link>
-            </div>
-            {edit && (
-              <form
-                key={edit}
-                className="panel form-stack"
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  if (
-                    await run("address", {
-                      id: edit === "new" ? undefined : edit,
-                      detail: new FormData(e.currentTarget).get("detail"),
-                      postal: new FormData(e.currentTarget).get("postal"),
-                    })
-                  )
-                    setEdit("");
-                }}
-              >
-                <label>
-                  Nama penerima, nomor telepon, jalan, kota dan kode pos
-                  <textarea
-                    className="field"
-                    name="detail"
-                    minLength={8}
-                    required
-                    defaultValue={
-                      profile.addresses.find((a) => a.id === edit)?.detail
-                    }
-                  />
-                </label>
-                <label>
-                  Kode pos
-                  <input
-                    name="postal"
-                    className="field"
-                    required
-                    pattern="[0-9]{5}"
-                    defaultValue={
-                      profile.addresses.find((a) => a.id === edit)?.postal ?? ""
-                    }
-                  />
-                </label>
-                <button className="action">Simpan dan gunakan</button>
-              </form>
-            )}
-            {profile.addresses.map((a, i) => (
-              <section className="panel space-y-4" key={a.id}>
-                <p className="wrap-anywhere">{a.detail}</p>
-                <div className="row">
-                  {i === 0 ? (
-                    <b>Utama</b>
-                  ) : (
-                    <button
-                      className="outline-btn"
-                      onClick={() =>
-                        run("address", { id: a.id, detail: a.detail })
-                      }
-                    >
-                      Jadikan utama
-                    </button>
-                  )}
-                  <button onClick={() => setEdit(a.id)}>Edit</button>
-                  <button
-                    className="text-destructive"
-                    onClick={() => {
-                      if (confirm("Hapus alamat?"))
-                        void run("removeAddress", { id: a.id });
-                    }}
-                  >
-                    Hapus
-                  </button>
-                </div>
-              </section>
-            ))}
-          </>
-        )}
+        {url === "/account/addresses" && <AddressBook manage />}
         {url === "/account/profile" && (
           <form
             className="panel form-stack"

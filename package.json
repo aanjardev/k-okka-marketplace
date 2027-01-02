@@ -30,6 +30,7 @@
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "dotenv": "^18.0.10",
+    "idn-area-data": "^4.0.1",
     "ioredis": "^6.2.0",
     "lucide-react": "^1.96.0",
     "next": "16.5.3",

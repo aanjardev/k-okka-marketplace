@@ -1,4 +1,6 @@
 "use client";
+import { complete } from "@/lib/address";
+import { AddressBook, AddressSummary, useDestination } from "./addresses";
 import Link from "next/link";
 import Image from "next/image";
 import { useState, useRef } from "react";
@@ -42,36 +44,12 @@ export default function Purchase({
     {},
   );
   const [busy, setBusy] = useState(false);
-  const [quotes, setQuotes] = useState<
-    Record<string, { shipping: string; fee: number }[]>
-  >({});
-  async function quote() {
-    const res = await fetch("/api/rates", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        items: selected.map((r) => r.v.id),
-        directQty: direct?.qty,
-        address: address?.id,
-      }),
-    });
-    if (!res.ok) {
-      say("Periksa kode pos toko dan penerima.");
-      return;
-    }
-    const options = await res.json();
-    setQuotes(options);
-    choose(
-      Object.fromEntries(
-        groups.map(({ m, d }) => [
-          m.id,
-          { ...d, shipping: options[m.id]?.[0]?.shipping ?? "" },
-        ]),
-      ),
-    );
-  }
+  const { address } = useDestination();
+  const ready = !!address && complete(address);
   const request = useRef("");
-  const address = user?.addresses[0];
+  type Quotes = Record<string, { shipping: string; fee: number }[]>;
+  const [result, setResult] = useState<{ key: string; options: Quotes }>();
+  const [loading, setLoading] = useState(false);
   const rows = products.flatMap((p) =>
     p.variants
       .filter((v) => cart[v.id])
@@ -86,6 +64,36 @@ export default function Purchase({
     (id) => cart[id] && !rows.find((r) => r.v.id === id),
   );
   const selected = rows.filter((r) => direct || !excluded.includes(r.v.id));
+  const quoteKey = JSON.stringify([
+    address?.id,
+    address?.version,
+    selected.map((r) => [r.v.id, r.qty, r.p.weight]),
+  ]);
+  const quotes: Quotes = result?.key === quoteKey ? result.options : {};
+  async function quote() {
+    if (loading || !ready) return;
+    setLoading(true);
+    try {
+      const res = await fetch("/api/rates", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          items: selected.map((r) => r.v.id),
+          directQty: direct?.qty,
+          address: address.id,
+        }),
+      });
+      if (!res.ok) throw Error();
+      const options: Quotes = await res.json();
+      setResult({ key: quoteKey, options });
+      if (groups.some(({ m }) => !options[m.id]?.length))
+        say("Kurir tidak tersedia untuk sebagian toko.");
+    } catch {
+      say("Periksa kode pos toko dan penerima.");
+    } finally {
+      setLoading(false);
+    }
+  }
   const delivery: Record<string, Delivery> = {};
   const groups = merchants.flatMap((m) => {
     const lines = (checkout ? selected : rows).filter(
@@ -102,11 +110,16 @@ export default function Purchase({
         (!v.storeId || v.storeId === m.id) &&
         v.minimum <= subtotal,
     );
-    const d = choices[m.id] ?? {
+    const saved = choices[m.id] ?? {
       shipping: "Reguler",
       voucher: coupon,
       notes: "",
     };
+    const available = quotes[m.id] ?? [];
+    const d =
+      sandbox && !available.some((q) => q.shipping === saved.shipping)
+        ? { ...saved, shipping: available[0]?.shipping ?? "" }
+        : saved;
     const voucher = options.find((v) => v.code === d.voucher);
     delivery[m.id] = { ...d, voucher: voucher?.code ?? "" };
     const fee = sandbox
@@ -128,6 +141,7 @@ export default function Purchase({
   const fee = groups.reduce((n, g) => n + g.fee, 0);
   const discount = groups.reduce((n, g) => n + g.discount, 0);
   const expected = subtotal + fee - discount;
+  const missingQuote = sandbox && groups.some((g) => !g.fee);
   const invalidStock = selected.some(
     (r) => r.qty > r.v.stock || r.p.store.vacation,
   );
@@ -141,7 +155,7 @@ export default function Purchase({
   async function proceed() {
     if (!user) return login();
     if (!checkout) return router.push("/checkout");
-    if (!address) return router.push("/account/addresses");
+    if (!ready) return;
     setBusy(true);
     request.current ||= crypto.randomUUID();
     const id = await run(
@@ -150,6 +164,7 @@ export default function Purchase({
         items: selected.map((r) => r.v.id),
         directQty: direct?.qty,
         address: address.id,
+        addressVersion: address.version,
         delivery,
         expected,
         requestKey: request.current,
@@ -197,15 +212,10 @@ export default function Purchase({
                 <h2 className="heading line">
                   <MapPin /> Alamat pengiriman
                 </h2>
-                <b>
-                  {user?.name} · {user?.phone}
-                </b>
-                <p>
-                  {address?.detail ?? "Belum ada alamat"} {address?.postal}
-                </p>
-                <Link href="/account/addresses" className="outline-btn">
-                  Kelola alamat
-                </Link>
+                {address && <AddressSummary entry={address} />}
+                <AddressBook disabled={busy}>
+                  {address ? "Ubah Alamat" : "Tambah alamat"}
+                </AddressBook>
               </section>
             ) : (
               <label className="panel line">
@@ -328,15 +338,22 @@ export default function Purchase({
                         </span>
                         <select
                           className="field"
+                          disabled={sandbox && !quotes[m.id]?.length}
                           value={d.shipping}
                           onChange={(e) => edit({ shipping: e.target.value })}
                         >
                           {sandbox ? (
-                            quotes[m.id]?.map((q) => (
-                              <option key={q.shipping} value={q.shipping}>
-                                {q.shipping} · {rupiah(q.fee)}
+                            !quotes[m.id]?.length ? (
+                              <option value="">
+                                Cek ongkir terlebih dahulu
                               </option>
-                            ))
+                            ) : (
+                              quotes[m.id]?.map((q) => (
+                                <option key={q.shipping} value={q.shipping}>
+                                  {q.shipping} · {rupiah(q.fee)}
+                                </option>
+                              ))
+                            )
                           ) : (
                             <>
                               <option>Reguler</option>
@@ -373,8 +390,13 @@ export default function Purchase({
                     </select>
                   </label>
                   <div className="row text-xs">
-                    <span>Ongkir {rupiah(fee)}</span>
-                    <b>Total toko {rupiah(subtotal + fee - discount)}</b>
+                    <span>Ongkir {sandbox && !fee ? "—" : rupiah(fee)}</span>
+                    <b>
+                      Total toko{" "}
+                      {sandbox && !fee
+                        ? "—"
+                        : rupiah(subtotal + fee - discount)}
+                    </b>
                   </div>
                 </section>
               );
@@ -386,18 +408,24 @@ export default function Purchase({
               Subtotal produk<b>{rupiah(subtotal)}</b>
             </div>
             <div className="row">
-              Ongkos kirim<b>{rupiah(fee)}</b>
+              Ongkos kirim<b>{missingQuote ? "—" : rupiah(fee)}</b>
             </div>
             <div className="row">
               Diskon voucher<b>−{rupiah(discount)}</b>
             </div>
             <div className="row border-t pt-4 font-bold">
               Total pembayaran
-              <b className="text-xl text-primary">{rupiah(expected)}</b>
+              <b className="text-xl text-primary">
+                {missingQuote ? "—" : rupiah(expected)}
+              </b>
             </div>
-            {sandbox && checkout && address && (
-              <button className="outline-btn" onClick={quote}>
-                Cek ongkir
+            {sandbox && checkout && ready && (
+              <button
+                className="outline-btn"
+                disabled={loading}
+                onClick={quote}
+              >
+                {loading ? "Memeriksa…" : "Cek ongkir"}
               </button>
             )}
             {invalidStock && (
@@ -405,6 +433,8 @@ export default function Purchase({
             )}
             <button
               disabled={
+                (checkout && !!user && !ready) ||
+                loading ||
                 !subtotal ||
                 busy ||
                 invalidStock ||
@@ -417,7 +447,7 @@ export default function Purchase({
                 ? "Masuk untuk checkout"
                 : !checkout
                   ? "Lanjut Checkout"
-                  : !address
+                  : !ready
                     ? "Lengkapi alamat"
                     : "Buat pesanan"}
             </button>

@@ -1,6 +1,7 @@
 "use client";
+import { AddressBook, useDestination } from "./addresses";
 import { unitPrice } from "@/lib/pricing";
-import { createContext, useContext, useState, useRef } from "react";
+import { createContext, useContext, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
@@ -17,7 +18,6 @@ import {
   LayoutGrid,
   Lock,
   MapPin,
-  X,
   ChevronDown,
 } from "@/components/icons";
 import { useMarket } from "@/components/market";
@@ -101,20 +101,9 @@ function useShopState() {
     ? Object.fromEntries(user.carts.map((c) => [c.variantId, c.qty]))
     : guest;
   const favorites = user?.favorites.map((f) => f.productId) ?? [];
-  const addresses = user?.addresses.map((a) => a.detail) ?? [];
-  const address = addresses[0] ?? "Pilih alamat";
-  function setAddress(detail: string) {
-    if (user)
-      void run("address", {
-        id: user.addresses.find((a) => a.detail === detail)?.id,
-        detail,
-      });
-  }
   const [chatProduct, setChatProduct] = useState<string>();
   const [query, setQuery] = useState("");
   const [coupon, setCoupon] = useDraft("voucher", "");
-  const [panel, setPanel] = useState("");
-  const modal = useRef<HTMLDialogElement>(null);
   const router = useRouter();
   function login() {
     sessionStorage.setItem("next", location.pathname + location.search);
@@ -153,8 +142,6 @@ function useShopState() {
       Akun: "/account",
     };
     if (to[title]) return router.push(to[title]);
-    setPanel(title);
-    modal.current?.showModal();
   }
   return {
     products,
@@ -162,9 +149,6 @@ function useShopState() {
     cart,
     change,
     stock,
-    addresses,
-    address,
-    setAddress,
     favorites,
     favorite,
     chatProduct,
@@ -175,8 +159,6 @@ function useShopState() {
     setQuery,
     filter,
     show,
-    panel,
-    modal,
     login,
     signed: !!user,
     profile: user ?? { name: "" },
@@ -188,25 +170,35 @@ const Shop = createContext<ReturnType<typeof useShopState> | null>(null);
 export const useShop = () => useContext(Shop)!;
 
 export function Address() {
-  const { address, show } = useShop();
+  const { address, area } = useDestination();
+  const destination = address
+    ? [
+        address.label,
+        address.region?.split(",")[0] || address.detail,
+        address.postal,
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : area?.name;
   return (
     <div className="line min-w-0 text-xs">
       <MapPin className="text-primary" />
       <span className="truncate">
-        Dikirim ke: <b>{address}</b>
+        {destination ? (
+          <>
+            Dikirim ke <b>{destination}</b>
+          </>
+        ) : (
+          "Alamat pengiriman"
+        )}
       </span>
-      <button
-        className="shrink-0 font-bold text-primary"
-        onClick={() => show("Alamat pengiriman")}
-      >
-        Ubah Alamat
-      </button>
+      <AddressBook>{destination ? "Ubah Alamat" : "Pilih alamat"}</AddressBook>
     </div>
   );
 }
 export default function Store({ children }: { children: React.ReactNode }) {
   const shop = useShopState();
-  const { cart, show, panel, modal, filter, setQuery } = shop;
+  const { cart, show, filter, setQuery } = shop;
   const path = usePathname();
   const secure = path === "/cart" || path === "/checkout";
   const count = Object.values(cart).reduce((a, b) => a + b, 0);
@@ -522,28 +514,6 @@ export default function Store({ children }: { children: React.ReactNode }) {
             Akun
           </button>
         </nav>
-        <dialog ref={modal} aria-label={panel}>
-          <div className="row mb-5 heading">
-            {panel}
-            <button aria-label="Tutup" onClick={() => modal.current?.close()}>
-              <X />
-            </button>
-          </div>
-          <div
-            className="grid gap-3 [&>*]:rounded-lg [&>*]:bg-surface-low [&>*]:p-4 [&>*]:text-left"
-            onClick={() => modal.current?.close()}
-          >
-            {shop.addresses.map((a) => (
-              <button key={a} onClick={() => shop.setAddress(a)}>
-                {a === shop.address ? "✓ " : ""}
-                {a}
-              </button>
-            ))}
-            <Link className="font-bold text-primary" href="/account/addresses">
-              Kelola alamat
-            </Link>
-          </div>
-        </dialog>
       </div>
     </Shop.Provider>
   );

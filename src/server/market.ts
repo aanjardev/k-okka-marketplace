@@ -1,3 +1,4 @@
+import { updateAddress } from "./addresses";
 import { validatePhoto } from "./media";
 import { sandbox } from "./providers";
 import { z } from "zod";
@@ -40,7 +41,7 @@ export async function snapshot(userId?: string, source: Tx = db) {
               },
             },
           },
-          addresses: { orderBy: { main: "desc" } },
+          addresses: { orderBy: [{ main: "desc" }, { id: "asc" }] },
           carts: true,
           favorites: true,
           follows: true,
@@ -421,43 +422,10 @@ export async function mutate(tx: Tx, userId: string, input: unknown) {
         },
       });
       break;
-    case "address": {
-      const detail = long.min(8).parse(data.detail);
-      const postal = data.postal
-        ? z
-            .string()
-            .regex(/^\d{5}$/)
-            .parse(data.postal)
-        : undefined;
-      await tx.address.updateMany({ where: { userId }, data: { main: false } });
-      if (id)
-        await tx.address.update({
-          where: { id, userId },
-          data: { detail, postal, main: true },
-        });
-      else
-        await tx.address.create({
-          data: { userId, detail, postal, main: true },
-        });
-      break;
-    }
+    case "address":
+    case "primaryAddress":
     case "removeAddress":
-      check(id);
-      {
-        const removed = await tx.address.delete({ where: { id, userId } });
-        if (removed.main) {
-          const next = await tx.address.findFirst({
-            where: { userId },
-            orderBy: { id: "asc" },
-          });
-          if (next)
-            await tx.address.update({
-              where: { id: next.id },
-              data: { main: true },
-            });
-        }
-      }
-      break;
+      return updateAddress(tx, userId, id, action, data);
     case "read":
       await tx.notice.updateMany({ where: { userId }, data: { read: true } });
       break;

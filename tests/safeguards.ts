@@ -42,16 +42,32 @@ async function test() {
           where: { id },
           data: { updatedAt: new Date(0) },
         });
+      const contact = {
+        label: "Rumah",
+        recipient: "Uji Penerima",
+        phone: "+62 812-0000-0000",
+        village: "31.73.05.1001",
+      };
       await action(buyer, "address", {
+        ...contact,
         detail: "Alamat pengujian",
         postal: "12345",
       });
       await action(buyer, "address", {
+        ...contact,
+        main: true,
         detail: "Alamat kedua",
         postal: "12346",
       });
       const addresses = (await snapshot(buyer, tx)).user!.addresses;
-      await action(buyer, "removeAddress", { id: addresses[0].id });
+      assert.equal(addresses[0].detail, "Alamat kedua");
+      assert.equal(addresses[1].phone, "081200000000");
+      assert.match(addresses[1].region, /Kebon Jeruk/);
+      const ref = { id: addresses[0].id, version: addresses[0].version };
+      await rejected(action(seller, "removeAddress", ref));
+      await rejected(action(seller, "primaryAddress", ref));
+      await rejected(action(buyer, "removeAddress", { ...ref, version: 100 }));
+      await action(buyer, "removeAddress", ref);
       const address = (await snapshot(buyer, tx)).user!.addresses[0];
       assert(address.main);
       const buy = async (paid = true) => {
@@ -105,6 +121,20 @@ async function test() {
       assert.equal(await shown(expired), undefined);
       const id = await buy();
       assert.equal((await snapshot(buyer, tx)).user!.carts[0].qty, 2);
+      assert((await shown(id))!.checkout.address.includes("12345"));
+      const edit = {
+        ...contact,
+        id: address.id,
+        version: address.version,
+        detail: "Alamat perubahan",
+        postal: "56789",
+      };
+      await action(buyer, "address", edit);
+      await rejected(action(buyer, "address", edit));
+      assert.equal(
+        (await snapshot(buyer, tx)).user!.addresses[0].postal,
+        "56789",
+      );
       assert((await shown(id))!.checkout.address.includes("12345"));
       await rejected(action(seller, "staff", { email }));
       await step(seller, id, "PROCESSING");

@@ -29,3 +29,15 @@ Status 400 menunjukkan isian tidak valid, 401 memerlukan sesi, 403 akses ditolak
 - Untuk beli langsung, sertakan directQty bernilai 1–99 dengan satu ID varian di items pada permintaan tarif dan checkout. Keranjang tersimpan tidak diubah.
 - Operasi withdraw memerlukan requestKey berupa UUID, amount dan bank. Gunakan kembali kunci untuk percobaan ulang yang sama.
 - Operasi order untuk kiriman yang sudah masuk tinjauan menerima step berupa confirmDelivery atau lost, serta text berisi hasil pemeriksaan minimal delapan karakter. Hanya admin yang tidak terlibat dalam transaksi boleh mengambil keputusan. Keputusan lost yang memicu refund hanya tersedia secara lokal.
+
+## Alamat pengiriman
+
+- `GET /api/regions?q=kebon%20jeruk%20jakarta` menerima 3–80 karakter dan mengembalikan maksimal 20 pasangan `code` dan `name`. Data wilayah berasal dari paket lokal `idn-area-data`. Kode pos diisi pengguna dan diperiksa format lima digitnya.
+- Gunakan `POST /api/market` dengan operasi `address` untuk menambah alamat. Setiap akun dapat menyimpan hingga 30 alamat. Server menentukan nama wilayah dari kode desa atau kelurahan.
+
+```json
+{"action":"address","label":"Rumah","recipient":"Ayu Putri","phone":"081200000000","village":"31.73.05.1001","postal":"11530","detail":"Jalan Contoh No. 1","notes":"Pagar hijau","main":true}
+```
+
+- Untuk mengedit, sertakan `id` dan `version` dari alamat tersimpan. Kedua kolom ini juga diperlukan untuk `primaryAddress` dan `removeAddress`. Jika versi berubah, muat ulang alamat sebelum mengirim ulang.
+- Pilihan tujuan sementara disimpan per tab. Checkout mengirim `address` dan `addressVersion`. Lengkapi alamat lama yang belum memiliki data penerima atau wilayah sebelum checkout. Pesanan menyimpan salinan alamat saat transaksi.

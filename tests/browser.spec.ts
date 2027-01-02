@@ -47,6 +47,33 @@ for (const name of ["buyer", "seller1", "admin"]) {
       await click("Beli langsung");
       await expect(page).toHaveURL(/checkout\?buy=original&qty=1/);
       await expect(page.getByText(/1 bungkus .* × 1/)).toBeVisible();
+      const modal = page.getByRole("dialog");
+      await page.getByLabel("Catatan untuk penjual").fill("Pesanan uji");
+      await click("Ubah Alamat");
+      await modal.getByText("Tambah alamat").click();
+      await modal.getByText("Kantor", { exact: true }).click();
+      await modal.getByLabel("Nama penerima").fill("Rani Pengujian");
+      await modal.getByLabel("Nomor HP").fill("081234567890");
+      await modal.getByRole("searchbox").fill("Kebon Jeruk Jakarta");
+      await modal.getByRole("button", { name: /^Kebon Jeruk,/ }).click();
+      await modal.getByLabel("Kode pos").fill("11530");
+      await modal.getByLabel("Alamat lengkap").fill("Jalan Kantor No. 34");
+      await modal.getByLabel("Catatan kurir").fill("Lobi depan");
+      await modal.getByText("Simpan dan gunakan").click();
+      await expect(modal).toHaveCount(0);
+      await expect(page.getByText("Rani Pengujian")).toBeVisible();
+      await expect(page.getByLabel("Catatan untuk penjual")).toHaveValue(
+        "Pesanan uji",
+      );
+      await click("Ubah Alamat");
+      await expect(
+        modal.locator("section").filter({ hasText: "Rani Pengujian" }),
+      ).not.toContainText("Utama");
+      await modal.getByRole("searchbox").fill("Rani");
+      await modal.getByText("Hapus", { exact: true }).click();
+      await modal.getByRole("button", { name: "Hapus alamat" }).click();
+      await modal.getByText("Gunakan alamat").click();
+      await expect(modal).toHaveCount(0);
       await click("Buat pesanan");
       await page.waitForURL("**/payment/*");
       await page.goto("/cart");
@@ -108,4 +135,18 @@ test("pilihan masuk pelanggan dan seller", async ({ page }) => {
   await page.getByText("Lupa kata sandi?").click();
   await page.getByText("Kembali ke halaman masuk").click();
   await expect(page).toHaveURL(/seller\/login\?next=%2Fseller%2Forders/);
+});
+
+test("tamu memilih wilayah tanpa menyimpan data penerima", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Pilih alamat" }).click();
+  const modal = page.getByRole("dialog");
+  await modal.getByRole("searchbox").fill("Kebon Jeruk Jakarta");
+  await modal.getByRole("button", { name: /^Kebon Jeruk,/ }).click();
+  await modal.getByRole("button", { name: "Gunakan wilayah" }).click();
+  await page.reload();
+  await expect(
+    page.getByText(/Kebon Jeruk, Kebon Jeruk/).first(),
+  ).toBeVisible();
 });

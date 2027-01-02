@@ -1,3 +1,4 @@
+import { shippingText, complete } from "../lib/address";
 import { afterRefund } from "../lib/settlement";
 import { unitPrice } from "../lib/pricing";
 import { validatePhoto } from "./media";
@@ -10,6 +11,7 @@ const key = z.string().min(1).max(100);
 const checkout = z.object({
   requestKey: key,
   address: key,
+  addressVersion: z.number().int().positive().optional(),
   expected: z.number().int().positive(),
   directQty: z.number().int().min(1).max(99).optional(),
   items: z.array(key).min(1).max(100),
@@ -95,6 +97,17 @@ export async function place(tx: Tx, user: User, input: unknown) {
     where: { userId, id: data.address },
   });
   check(address, "Lengkapi alamat pengiriman", 400);
+  check(
+    complete(address),
+    "Lengkapi data penerima dan wilayah pengiriman.",
+    400,
+  );
+  check(
+    data.addressVersion === undefined ||
+      address.version === data.addressVersion,
+    "Alamat telah berubah. Periksa kembali sebelum memesan.",
+    409,
+  );
   const cart = await selection(tx, userId, data.items, data.directQty);
   check(
     cart.length === data.items.length,
@@ -212,9 +225,7 @@ export async function place(tx: Tx, user: User, input: unknown) {
   await tx.checkout.create({
     data: {
       id,
-      address: address.postal
-        ? address.detail + " · Kode pos " + address.postal
-        : address.detail,
+      address: shippingText(address),
       userId,
       requestKey: data.requestKey,
       total,
