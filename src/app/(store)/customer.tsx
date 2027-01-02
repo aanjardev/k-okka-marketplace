@@ -397,7 +397,8 @@ export function Customer({ url }: { url: string }) {
                   url.endsWith("reviews")
                     ? o.status === "DONE"
                     : url.endsWith("refunds")
-                      ? (o.status === "CANCELLED" && c.status !== "EXPIRED") ||
+                      ? (["CANCELLED", "REFUNDED"].includes(o.status) &&
+                          c.status !== "EXPIRED") ||
                         !!o.issue?.refund
                       : o.issue?.type ===
                         (url.endsWith("returns") ? "return" : "complaint"),
@@ -414,7 +415,11 @@ export function Customer({ url }: { url: string }) {
                   >
                     {o.id} ·{" "}
                     {url.endsWith("refunds")
-                      ? rupiah(o.issue?.refund || o.amount)
+                      ? rupiah(
+                          ["CANCELLED", "REFUNDED"].includes(o.status)
+                            ? o.amount
+                            : (o.issue?.refund ?? 0),
+                        )
                       : (o.issue?.status ?? o.storeId)}
                   </Link>
                 )),

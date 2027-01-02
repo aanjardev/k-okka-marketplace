@@ -54,7 +54,8 @@ function Item({ p }: { p: Listing }) {
   const { setChatProduct, change, stock, cart, favorite, favorites, filter } =
     useShop();
   const [added, setAdded] = useState(false);
-  const available = (stock[v.id] ?? 99) - (cart[v.id] || 0);
+  const available = Math.min(99, stock[v.id] ?? 0);
+  const canAdd = qty + (cart[v.id] || 0) <= available;
   return (
     <main className="wrap space-y-6 py-6">
       <div className="row muted">
@@ -243,10 +244,9 @@ function Item({ p }: { p: Listing }) {
             </Link>
             <button
               className="outline-btn flex-1 border border-primary"
-              disabled={qty > available}
-              onClick={() => {
-                change(v.id, qty);
-                setAdded(true);
+              disabled={!canAdd}
+              onClick={async () => {
+                setAdded((await change(v.id, qty)) !== false);
               }}
             >
               <ShoppingCart />
@@ -255,14 +255,15 @@ function Item({ p }: { p: Listing }) {
             <button
               className="action flex-1"
               disabled={qty > available}
-              onClick={async () => {
-                if ((await change(v.id, qty)) === false) return;
-                sessionStorage.setItem(
-                  "kokka:excluded",
-                  JSON.stringify(Object.keys(cart).filter((id) => id !== v.id)),
-                );
-                window.dispatchEvent(new Event("draft"));
-                router.push(user ? "/checkout" : "/cart");
+              onClick={() => {
+                const target =
+                  "/checkout?buy=" + encodeURIComponent(v.id) + "&qty=" + qty;
+                if (!user) {
+                  sessionStorage.setItem("next", target);
+                  router.push("/login");
+                  return;
+                }
+                router.push(target);
               }}
             >
               Beli langsung

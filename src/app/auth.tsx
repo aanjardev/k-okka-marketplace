@@ -77,9 +77,11 @@ export default function Auth({ view: v }: { view: string }) {
       location.assign(
         admin
           ? "/admin"
-          : /^\/[a-z0-9/-]+$/i.test(next) && !next.startsWith("//")
+          : /^\/checkout\?buy=[a-z0-9_-]+&qty=[1-9]\d?$/i.test(next)
             ? next
-            : "/account",
+            : /^\/[a-z0-9/-]+$/i.test(next) && !next.startsWith("//")
+              ? next
+              : "/account",
       );
     } catch (e) {
       setError(e instanceof Error ? e.message : "Gagal terhubung");

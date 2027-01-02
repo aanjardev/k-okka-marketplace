@@ -94,7 +94,14 @@ function useShopState() {
   });
   const stock = Object.fromEntries(
     products.flatMap((p) =>
-      p.variants.map((v) => [v.id, p.store.vacation ? 0 : v.stock]),
+      p.variants.map((v) => [
+        v.id,
+        p.store.vacation ||
+        p.storeId === user?.store?.id ||
+        p.storeId === user?.staff?.store.id
+          ? 0
+          : v.stock,
+      ]),
     ),
   );
   const [guest, setGuest] = useDraft<Basket>("guest", {});
@@ -118,7 +125,7 @@ function useShopState() {
   const modal = useRef<HTMLDialogElement>(null);
   const router = useRouter();
   function login() {
-    sessionStorage.setItem("next", location.pathname);
+    sessionStorage.setItem("next", location.pathname + location.search);
     router.push("/login");
   }
   function favorite(id: string) {

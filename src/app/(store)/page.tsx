@@ -121,12 +121,7 @@ export default function Home() {
     return true;
   });
   if (sort === "Paling Laris") list.sort((a, b) => b.sold - a.sold);
-  if (sort === "Diskon Terbesar")
-    list.sort(
-      (a, b) =>
-        Number(b.label.startsWith("Diskon")) -
-        Number(a.label.startsWith("Diskon")),
-    );
+  if (sort === "Diskon Terbesar") list.sort((a, b) => b.sale - a.sale);
   const router = useRouter();
   function category(i: number) {
     router.push(

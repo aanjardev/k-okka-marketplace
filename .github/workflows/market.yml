@@ -16,7 +16,7 @@ jobs:
       - run: docker compose up -d --wait db
       - run: npm run db:setup > "$RUNNER_TEMP/seed.log"
       - run: npm run lint && npm test && npm run build
-      - run: npm run test:stock && npm run worker -- --once
+      - run: npm run test:stock && npm run test:safeguards && npm run worker -- --once
       - run: npx playwright install --with-deps chromium
       - name: Integration and browser
         run: |

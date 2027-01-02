@@ -89,7 +89,15 @@ await buyer(
 );
 const seller = await s1();
 assert.equal(seller.ledger.find((l) => l.orderId === x.id).amount, 22800);
-await s1({ action: "withdraw", amount: 10000, bank: "Contoh" });
+const withdrawal = {
+  action: "withdraw",
+  amount: 10000,
+  bank: "Contoh",
+  requestKey: crypto.randomUUID(),
+};
+const firstWithdrawal = await s1(withdrawal);
+assert.equal((await s1(withdrawal)).id, firstWithdrawal.id);
+await s1({ ...withdrawal, amount: 11000 }, 409);
 const w = (await s1()).withdrawals[0];
 await admin({
   action: "settle",

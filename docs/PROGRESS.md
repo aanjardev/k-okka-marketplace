@@ -10,3 +10,7 @@
 | Infrastruktur | Migrasi, seed, worker, tes, Docker dan konfigurasi CI | Staging, observabilitas dan simulasi pemulihan belum dijalankan |
 
 Beberapa rute menggunakan komponen dan tampilan yang sama. Pemeriksaan HTTP seluruh rute tidak menjamin semua variasi formulir telah diuji.
+
+## Perbaikan tahap 1 dan 2
+
+Pembatasan afiliasi toko, penyaringan data pesanan, peninjauan keterlambatan, pembagian refund dan pencegahan penarikan ganda telah diuji lokal. Jalankan migrasi dan buat ulang Prisma Client pada instalasi lama sebelum menjalankan versi baru. Lihat [aturan transaksi](BUSINESS_RULES.md) untuk keputusan bisnis sementara. Laporan, CSV, invoice dan layar admin menampilkan penyesuaian refund. Konfirmasi kiriman terlambat masih membutuhkan pemeriksaan manual.

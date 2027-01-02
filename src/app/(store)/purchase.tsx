@@ -16,10 +16,16 @@ import {
 } from "@/components/icons";
 import { useDraft } from "@/lib/draft";
 type Delivery = { shipping: string; voucher: string; notes: string };
-export default function Purchase({ checkout = false }: { checkout?: boolean }) {
+export default function Purchase({
+  checkout = false,
+  direct,
+}: {
+  checkout?: boolean;
+  direct?: { id: string; qty: number };
+}) {
   const { user, run, vouchers, local, sandbox, say } = useMarket();
   const {
-    cart,
+    cart: savedCart,
     products,
     merchants,
     login,
@@ -28,6 +34,7 @@ export default function Purchase({ checkout = false }: { checkout?: boolean }) {
     favorite,
     favorites,
   } = useShop();
+  const cart = direct ? { [direct.id]: direct.qty } : savedCart;
   const router = useRouter();
   const [excluded, setExcluded] = useDraft<string[]>("excluded", []);
   const [choices, choose] = useDraft<Record<string, Delivery>>(
@@ -44,6 +51,7 @@ export default function Purchase({ checkout = false }: { checkout?: boolean }) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         items: selected.map((r) => r.v.id),
+        directQty: direct?.qty,
         address: address?.id,
       }),
     });
@@ -77,7 +85,7 @@ export default function Purchase({ checkout = false }: { checkout?: boolean }) {
   const invalid = Object.keys(cart).filter(
     (id) => cart[id] && !rows.find((r) => r.v.id === id),
   );
-  const selected = rows.filter((r) => !excluded.includes(r.v.id));
+  const selected = rows.filter((r) => direct || !excluded.includes(r.v.id));
   const delivery: Record<string, Delivery> = {};
   const groups = merchants.flatMap((m) => {
     const lines = (checkout ? selected : rows).filter(
@@ -140,6 +148,7 @@ export default function Purchase({ checkout = false }: { checkout?: boolean }) {
       "checkout",
       {
         items: selected.map((r) => r.v.id),
+        directQty: direct?.qty,
         address: address.id,
         delivery,
         expected,
@@ -148,7 +157,7 @@ export default function Purchase({ checkout = false }: { checkout?: boolean }) {
       "Pesanan dibuat",
     );
     if (id) {
-      setExcluded([]);
+      if (!direct) setExcluded([]);
       choose({});
       router.push("/payment/" + id);
     } else setBusy(false);
@@ -161,15 +170,20 @@ export default function Purchase({ checkout = false }: { checkout?: boolean }) {
       <h1 className="mt-4 text-2xl font-extrabold md:text-3xl">
         {checkout ? "Pengiriman dan Pembayaran" : "Keranjang Belanja"}
       </h1>
-      {invalid.map((id) => (
-        <button
-          key={id}
-          className="outline-btn mt-4"
-          onClick={() => change(id, -99)}
-        >
-          Produk tidak tersedia · Hapus
-        </button>
-      ))}
+      {direct && (
+        <p className="notice">Beli langsung · Isi keranjang tetap tersimpan.</p>
+      )}
+      {direct && invalid.length > 0 && <p>Produk tidak tersedia.</p>}
+      {!direct &&
+        invalid.map((id) => (
+          <button
+            key={id}
+            className="outline-btn mt-4"
+            onClick={() => change(id, -99)}
+          >
+            Produk tidak tersedia · Hapus
+          </button>
+        ))}
       {!groups.length ? (
         <div className="panel mt-5">
           Belum ada produk dipilih.{" "}
@@ -188,7 +202,9 @@ export default function Purchase({ checkout = false }: { checkout?: boolean }) {
                 <b>
                   {user?.name} · {user?.phone}
                 </b>
-                <p>{address?.detail ?? "Belum ada alamat"}</p>
+                <p>
+                  {address?.detail ?? "Belum ada alamat"} {address?.postal}
+                </p>
                 <Link href="/account/addresses" className="outline-btn">
                   Kelola alamat
                 </Link>

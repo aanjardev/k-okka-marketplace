@@ -1,3 +1,5 @@
+import { selection } from "@/server/trade";
+import { z } from "zod";
 import { auth } from "@/server/auth";
 import { db } from "@/server/db";
 import { rates, sandbox } from "@/server/providers";
@@ -11,16 +13,17 @@ export async function POST(req: Request) {
     return new Response(null, { status: 403 });
   const userId = session.user.id;
   try {
-    const { address, items } = await req.json();
+    const { address, items, directQty } = z
+      .object({
+        address: z.string(),
+        items: z.array(z.string()).min(1).max(100),
+        directQty: z.number().int().positive().max(99).optional(),
+      })
+      .parse(await req.json());
     const dest = await db.address.findFirstOrThrow({
       where: { userId, id: String(address) },
     });
-    const cart = await db.cartItem.findMany({
-      where: { userId, variantId: { in: items } },
-      include: {
-        variant: { include: { product: { include: { store: true } } } },
-      },
-    });
+    const cart = await selection(db, userId, items, directQty);
     const groups = new Map<string, { postal: string; weight: number }>();
     for (const row of cart) {
       const p = row.variant.product;

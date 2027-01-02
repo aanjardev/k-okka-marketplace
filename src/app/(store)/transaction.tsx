@@ -1,4 +1,5 @@
 "use client";
+import { totals } from "@/lib/settlement";
 import { Photo, UploadPhoto } from "@/components/photo";
 import {
   useMarket,
@@ -12,6 +13,9 @@ import Link from "next/link";
 import { rupiah } from "@/lib/catalog";
 type Purchase = MarketData["purchases"][number];
 export function OrderCard({ checkout: c }: { checkout: Purchase }) {
+  const refund = ["REFUNDED", "PARTIAL"].includes(c.status)
+    ? c.orders.reduce((n, o) => n + totals(o).refund, 0)
+    : 0;
   return (
     <section className="panel space-y-4">
       <div className="row">
@@ -33,7 +37,11 @@ export function OrderCard({ checkout: c }: { checkout: Purchase }) {
         </div>
       ))}
       <div className="row">
-        <b>{rupiah(c.total)}</b>
+        <b>
+          {refund > 0 ? "Setelah refund " : ""}
+          {rupiah(c.total - refund)}
+        </b>
+        {refund > 0 && <span>Refund {rupiah(refund)}</span>}
         {["PENDING", "FAILED"].includes(c.status) && (
           <Link className="action" href={"/payment/" + c.id}>
             Lanjutkan pembayaran
@@ -108,6 +116,7 @@ export function Transaction({ view, id }: { view: string; id: string }) {
               </h1>
               <Status value={c.status} />
             </div>
+            <p className="muted">Tagihan awal</p>
             <b className="text-3xl text-primary">{rupiah(c.total)}</b>
             <p>{c.address}</p>
             {sandbox && c.status === "PENDING" && (
@@ -184,12 +193,28 @@ export function Transaction({ view, id }: { view: string; id: string }) {
               Total toko
               <b className="text-xl text-primary">{rupiah(order.amount)}</b>
             </div>
+            {totals(order).refund > 0 && c.status !== "EXPIRED" && (
+              <div className="panel space-y-2">
+                <p>
+                  Refund {rupiah(totals(order).refund)} · termasuk ongkir{" "}
+                  {rupiah(order.fee - totals(order).shipping)}
+                </p>
+                <b>Setelah refund {rupiah(totals(order).retained)}</b>
+              </div>
+            )}
+            {order.escalatedAt && (
+              <p className="notice">Pesanan terlambat sedang ditinjau admin.</p>
+            )}
+            {order.resolution && <p>Keputusan admin · {order.resolution}</p>}
             {order.issue && (
               <p className="notice">
                 <Link href={"/resolution/" + id}>
                   Detail sengketa · {order.issue.detail}
                 </Link>{" "}
-                · {order.issue.status} · Refund {rupiah(order.issue.refund)}{" "}
+                · {order.issue.status} ·{" "}
+                {order.issue.refund > 0
+                  ? "Refund sengketa " + rupiah(order.issue.refund)
+                  : ""}{" "}
                 {order.issue.reply}
                 <Photo id={order.issue.photo} />
               </p>
@@ -234,35 +259,36 @@ export function Transaction({ view, id }: { view: string; id: string }) {
               ))}
               {order.issue?.status !== "OPEN" && (
                 <div className="row">
-                  {(["NEW", "SHIPPED", "DELIVERED"] as string[]).includes(
-                    order.status,
-                  ) && (
-                    <button
-                      className="action"
-                      onClick={() => {
-                        if (order.status === "NEW" && view !== "cancel")
-                          return router.push(base + "/cancel");
-                        if (confirm("Konfirmasi tindakan ini?"))
-                          void run("order", {
-                            id,
-                            step:
-                              order.status === "NEW"
-                                ? "CANCELLED"
-                                : order.status === "SHIPPED"
-                                  ? "DELIVERED"
-                                  : "DONE",
-                          });
-                      }}
-                    >
-                      {order.status === "NEW"
-                        ? view === "cancel"
-                          ? "Konfirmasi pembatalan"
-                          : "Batalkan pesanan"
-                        : order.status === "SHIPPED"
-                          ? "Pesanan diterima"
-                          : "Selesaikan pesanan"}
-                    </button>
-                  )}
+                  {(local || order.status !== "NEW") &&
+                    (["NEW", "SHIPPED", "DELIVERED"] as string[]).includes(
+                      order.status,
+                    ) && (
+                      <button
+                        className="action"
+                        onClick={() => {
+                          if (order.status === "NEW" && view !== "cancel")
+                            return router.push(base + "/cancel");
+                          if (confirm("Konfirmasi tindakan ini?"))
+                            void run("order", {
+                              id,
+                              step:
+                                order.status === "NEW"
+                                  ? "CANCELLED"
+                                  : order.status === "SHIPPED"
+                                    ? "DELIVERED"
+                                    : "DONE",
+                            });
+                        }}
+                      >
+                        {order.status === "NEW"
+                          ? view === "cancel"
+                            ? "Konfirmasi pembatalan"
+                            : "Batalkan pesanan"
+                          : order.status === "SHIPPED"
+                            ? "Pesanan diterima"
+                            : "Selesaikan pesanan"}
+                      </button>
+                    )}
                   {!order.issue &&
                     ["PROCESSING", "PACKED", "SHIPPED", "DELIVERED"].includes(
                       order.status,

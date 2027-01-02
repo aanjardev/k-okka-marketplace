@@ -7,6 +7,7 @@ npm run lint
 npm test
 npm run build
 npm run test:stock
+npm run test:safeguards
 npm run worker -- --once
 npx playwright install chromium
 export LOCAL_SERVER_LOG="$(mktemp)"
@@ -32,3 +33,5 @@ npm run test:e2e
 - Playwright menguji checkout pembeli 390 px serta navigasi penjual dan admin 1340 px.
 
 Sebelum rilis, uji pengiriman OTP nyata, harga kurir, pembayaran tertunda, webhook ganda, gangguan penyedia, pemulihan database serta akses lintas peran dengan data staging.
+
+Tes safeguards menjalankan skenario akses staf, penonaktifan pemilik, privasi, alamat utama, beli langsung, ongkir, refund sebagian, kiriman hilang dan pembukuan dalam transaksi yang dibatalkan kembali. Tes browser memverifikasi isi keranjang tetap tersimpan sesudah beli langsung.

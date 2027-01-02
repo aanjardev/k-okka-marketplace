@@ -15,7 +15,8 @@
     "test": "vitest run tests/pricing.test.ts",
     "test:e2e": "playwright test tests/browser.spec.ts",
     "test:auth": "node --env-file=.env tests/auth.mjs",
-    "env:local": "node scripts/env.mjs"
+    "env:local": "node scripts/env.mjs",
+    "test:safeguards": "tsx tests/safeguards.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",

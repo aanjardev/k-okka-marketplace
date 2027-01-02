@@ -1,4 +1,5 @@
 "use client";
+import { totals } from "@/lib/settlement";
 import { useState } from "react";
 import Link from "next/link";
 import { useMarket, Status, states } from "../market";
@@ -25,7 +26,7 @@ export function Dashboard({
   path: string;
   name: string;
 }) {
-  const { orders: all, run, products, user } = useMarket();
+  const { orders: all, run, products, user, local } = useMarket();
   const seller = base === "/seller";
   const [query, search] = useState("");
   const [tab, set] = useState("");
@@ -44,12 +45,25 @@ export function Dashboard({
         .includes(query.toLowerCase()),
   );
   const csv = [
-    "ID,Toko,Total,Status",
-    ...filtered.map((o) => [o.id, o.storeId, o.amount, o.status].join(",")),
+    "ID,Toko,Tagihan,Refund,Sisa,Ongkir tersisa,Subsidi platform,Komisi,Bersih toko,Status",
+    ...filtered.map((o) =>
+      [
+        o.id,
+        o.storeId,
+        o.amount,
+        totals(o).refund,
+        totals(o).retained,
+        totals(o).shipping,
+        totals(o).subsidy,
+        o.commission,
+        o.net,
+        o.status,
+      ].join(","),
+    ),
   ].join("\n");
   const sales = orders
     .filter((o) => !["CANCELLED", "REFUNDED"].includes(o.status))
-    .reduce((n, o) => n + o.amount - (o.issue?.refund ?? 0), 0);
+    .reduce((n, o) => n + totals(o).retained, 0);
   const completed = orders.filter((o) => o.status === "DONE");
   const balance = completed.reduce(
     (n, o) => n + (seller ? o.net : o.commission),
@@ -83,6 +97,68 @@ export function Dashboard({
           Ongkir {rupiah(detail.fee)} · Diskon {rupiah(detail.discount)}
           <b>{rupiah(detail.amount)}</b>
         </p>
+        <div className="panel space-y-2">
+          <p>
+            Refund {rupiah(totals(detail).refund)} · Sisa tagihan{" "}
+            {rupiah(totals(detail).retained)}
+          </p>
+          <p>
+            Ongkir tersisa {rupiah(totals(detail).shipping)} · Subsidi platform{" "}
+            {rupiah(totals(detail).subsidy)}
+          </p>
+          <p>
+            Komisi {rupiah(detail.commission)} · Bersih toko{" "}
+            {rupiah(detail.net)}
+          </p>
+        </div>
+        {detail.resolution && <p>Keputusan admin · {detail.resolution}</p>}
+        {detail.escalatedAt && (
+          <p className="notice">Terlambat · Menunggu pemeriksaan admin</p>
+        )}
+        {!seller &&
+          detail.escalatedAt &&
+          detail.status === "SHIPPED" &&
+          detail.issue?.status !== "OPEN" && (
+            <form
+              className="panel form-stack"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const form = new FormData(e.currentTarget);
+                if (confirm("Simpan hasil pemeriksaan pengiriman?"))
+                  void run("order", {
+                    id: detail.id,
+                    step: form.get("decision"),
+                    text: form.get("evidence"),
+                  });
+              }}
+            >
+              <label>
+                Bukti atau hasil pemeriksaan yang dapat dilihat pembeli
+                <input
+                  className="field"
+                  name="evidence"
+                  minLength={8}
+                  maxLength={1500}
+                  required
+                />
+              </label>
+              <select
+                className="field"
+                required
+                name="decision"
+                defaultValue=""
+              >
+                <option value="">Pilih keputusan</option>
+                <option value="confirmDelivery">
+                  Terbukti diterima · mulai masa komplain
+                </option>
+                {local && (
+                  <option value="lost">Paket hilang · refund penuh</option>
+                )}
+              </select>
+              <button className="action">Simpan keputusan</button>
+            </form>
+          )}
         {detail.issue?.status === "OPEN" ? (
           <Link
             className="action"
@@ -92,7 +168,7 @@ export function Dashboard({
           </Link>
         ) : (
           <div className="row print:hidden">
-            {detail.status === "NEW" && (
+            {local && detail.status === "NEW" && (
               <button
                 className="outline-btn text-destructive"
                 onClick={() => {
@@ -196,6 +272,19 @@ export function Dashboard({
           </div>
         ))}
       </div>
+      {!seller && orders.some((o) => o.escalatedAt) && (
+        <section className="panel space-y-2">
+          <h2 className="heading">Perlu pemeriksaan pengiriman</h2>
+          {orders
+            .filter((o) => o.escalatedAt)
+            .map((o) => (
+              <Link key={o.id} className="row" href={"/admin/orders/" + o.id}>
+                {o.id} · {o.storeId}
+                <Status value={o.status} />
+              </Link>
+            ))}
+        </section>
+      )}
       {path === "reports" && (
         <section className="panel space-y-4">
           {Object.entries(states)
@@ -286,7 +375,12 @@ export function Dashboard({
                   <td>{o.id}</td>
                   <td>{o.checkout.user.name}</td>
                   <td>{o.lines[0]?.title}</td>
-                  <td>{rupiah(o.amount)}</td>
+                  <td>
+                    {rupiah(totals(o).retained)}
+                    {totals(o).refund > 0 && (
+                      <p>Refund {rupiah(totals(o).refund)}</p>
+                    )}
+                  </td>
                   <td>
                     <Status value={o.status} />
                   </td>

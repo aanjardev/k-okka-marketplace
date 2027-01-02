@@ -34,6 +34,14 @@ for (const name of ["buyer", "seller1", "admin"]) {
     await page.locator("form button.action").click();
     await page.waitForURL(buyer ? "**/cart" : "**/account");
     if (buyer) {
+      await page.goto("/product/original");
+      await click("Beli langsung");
+      await expect(page).toHaveURL(/checkout\?buy=original&qty=1/);
+      await expect(page.getByText(/1 bungkus .* × 1/)).toBeVisible();
+      await click("Buat pesanan");
+      await page.waitForURL("**/payment/*");
+      await page.goto("/cart");
+      await expect(page.getByText(/1 bungkus .* × 1/)).toBeVisible();
       await click("Lanjut Checkout");
       await click("Buat pesanan");
       await click("Simulasikan berhasil");

@@ -55,12 +55,18 @@ const headers = () => ({
 });
 export async function snap(id: string, userId: string) {
   check(sandbox);
+  const { canBuy } = await import("./trade");
   const attempt = await db.payment.findFirstOrThrow({
     where: {
       checkoutId: id,
       external: true,
       status: "PENDING",
-      checkout: { userId, status: "PENDING", expiresAt: { gt: new Date() } },
+      checkout: {
+        userId,
+        orders: { every: { store: canBuy(userId) } },
+        status: "PENDING",
+        expiresAt: { gt: new Date() },
+      },
     },
     include: { checkout: true },
   });

@@ -274,29 +274,33 @@ enum OrderState {
 }
 
 model StoreOrder {
-  id         String       @id
-  checkoutId String
-  checkout   Checkout     @relation(fields: [checkoutId], references: [id])
-  storeId    String
-  store      Store        @relation(fields: [storeId], references: [id])
-  status     OrderState   @default(WAITING)
-  shipping   String
-  fee        Int
-  notes      String
-  amount     Int
-  discount   Int
-  voucher    String?
-  commission Int
-  net        Int
-  tracking   String?
-  updatedAt  DateTime     @updatedAt
-  createdAt  DateTime     @default(now())
-  lines      OrderLine[]
-  events     OrderEvent[]
-  issue      Issue?
-  ledger     Ledger[]
+  escalatedAt    DateTime?
+  resolution     String?
+  commissionRate Int?
+  id             String       @id
+  checkoutId     String
+  checkout       Checkout     @relation(fields: [checkoutId], references: [id])
+  storeId        String
+  store          Store        @relation(fields: [storeId], references: [id])
+  status         OrderState   @default(WAITING)
+  shipping       String
+  fee            Int
+  notes          String
+  amount         Int
+  discount       Int
+  voucher        String?
+  commission     Int
+  net            Int
+  tracking       String?
+  updatedAt      DateTime     @updatedAt
+  createdAt      DateTime     @default(now())
+  lines          OrderLine[]
+  events         OrderEvent[]
+  issue          Issue?
+  ledger         Ledger[]
 
   @@unique([checkoutId, storeId])
+  @@index([status, updatedAt])
   @@index([storeId, status])
 }
 
@@ -358,14 +362,17 @@ model Ledger {
 }
 
 model Withdrawal {
-  id        String   @id @default(cuid())
-  storeId   String
-  store     Store    @relation(fields: [storeId], references: [id])
-  amount    Int
-  bank      String
-  status    String   @default("PENDING")
-  proof     String?
-  createdAt DateTime @default(now())
+  requestKey String?
+  id         String   @id @default(cuid())
+  storeId    String
+  store      Store    @relation(fields: [storeId], references: [id])
+  amount     Int
+  bank       String
+  status     String   @default("PENDING")
+  proof      String?
+  createdAt  DateTime @default(now())
+
+  @@unique([storeId, requestKey])
 }
 
 model Message {

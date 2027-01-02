@@ -2,10 +2,11 @@
 import { Photo, UploadPhoto } from "@/components/photo";
 import Link from "next/link";
 import Image from "next/image";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useMarket, Status } from "../market";
 import { Conversations } from "../conversations";
+import { totals } from "@/lib/settlement";
 import { rupiah } from "@/lib/catalog";
 function values(e: FormEvent<HTMLFormElement>) {
   e.preventDefault();
@@ -250,6 +251,7 @@ export function Operations({
 }) {
   const {
     user,
+    local,
     run,
     stores,
     products,
@@ -264,6 +266,7 @@ export function Operations({
     categories,
     vouchers,
   } = useMarket();
+  const withdrawal = useRef("");
   const [query, search] = useState("");
   const router = useRouter();
   if (!user) return null;
@@ -385,22 +388,49 @@ export function Operations({
         ))}
       </section>
     );
-  if (s === "payments")
+  if (s === "payments") {
+    const summary = new Map<string, number>();
+    for (const o of orders)
+      summary.set(
+        o.checkoutId,
+        (summary.get(o.checkoutId) ?? 0) + totals(o).refund,
+      );
     return (
       <section className="panel space-y-4">
         {!payments.length && "Belum ada pembayaran."}
-        {payments.map((p) => (
-          <div className="row border-t pt-3" key={p.id}>
-            <div>
-              <b>{p.checkoutId}</b>
-              <p className="muted">{p.id}</p>
+        {payments.map((p) => {
+          const refunded =
+            p.status === "PAID" ? (summary.get(p.checkoutId) ?? 0) : 0;
+          return (
+            <div className="row border-t pt-3" key={p.id}>
+              <div>
+                <b>{p.checkoutId}</b>
+                <p className="muted">{p.id}</p>
+              </div>
+              <div>
+                Tagihan {rupiah(p.amount)}
+                {refunded > 0 && (
+                  <>
+                    <p>Refund {rupiah(refunded)}</p>
+                    <b>Tersisa {rupiah(p.amount - refunded)}</b>
+                  </>
+                )}
+              </div>
+              <Status
+                value={
+                  refunded === p.amount
+                    ? "REFUNDED"
+                    : refunded > 0
+                      ? "PARTIAL"
+                      : p.status
+                }
+              />
             </div>
-            {rupiah(p.amount)}
-            <Status value={p.status} />
-          </div>
-        ))}
+          );
+        })}
       </section>
     );
+  }
   if (s === "staff")
     return (
       <section className="panel space-y-4">
@@ -755,8 +785,14 @@ export function Operations({
             onSubmit={async (e) => {
               const form = e.currentTarget;
               const f = values(e);
-              if (confirm("Ajukan penarikan?") && (await run("withdraw", f)))
+              if (!confirm("Ajukan penarikan?")) return;
+              withdrawal.current ||= crypto.randomUUID();
+              if (
+                await run("withdraw", { ...f, requestKey: withdrawal.current })
+              ) {
+                withdrawal.current = "";
                 form.reset();
+              }
             }}
           >
             <Input
@@ -843,7 +879,9 @@ export function Operations({
                   </Link>
                 )}
                 <p>{o.issue.reply}</p>
-                {o.issue.status === "OPEN" ? (
+                {o.issue.status === "OPEN" && !seller && !local ? (
+                  <p>Refund eksternal belum tersedia. Dana tetap ditahan.</p>
+                ) : o.issue.status === "OPEN" ? (
                   <form
                     className="form-stack"
                     onSubmit={(e) => {

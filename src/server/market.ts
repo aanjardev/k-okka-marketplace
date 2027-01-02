@@ -2,10 +2,18 @@ import { validatePhoto } from "./media";
 import { sandbox } from "./providers";
 import { z } from "zod";
 import { check, db, local, Problem, type Tx } from "./db";
-import { code, notify, payment, place, processOrder } from "./trade";
-export async function snapshot(userId?: string) {
+import {
+  availableStore,
+  canBuy,
+  code,
+  notify,
+  payment,
+  place,
+  processOrder,
+} from "./trade";
+export async function snapshot(userId?: string, source: Tx = db) {
   const user = userId
-    ? await db.user.findUnique({
+    ? await source.user.findUnique({
         where: { id: userId },
         select: {
           id: true,
@@ -47,24 +55,27 @@ export async function snapshot(userId?: string) {
     mine ??
     (user?.staff?.store.state === "ACTIVE" ? user.staff.store.id : undefined);
   const tickets = user
-    ? await db.ticket.findMany({
+    ? await source.ticket.findMany({
         where: admin ? {} : { userId: user.id },
         orderBy: { createdAt: "desc" },
       })
     : [];
   const payments = admin
-    ? await db.payment.findMany({ orderBy: { createdAt: "desc" } })
+    ? await source.payment.findMany({
+        select: { id: true, checkoutId: true, status: true, amount: true },
+        orderBy: { createdAt: "desc" },
+      })
     : [];
 
   const [sold, stores, products, categories, vouchers, content, reviews] =
     await Promise.all([
-      db.orderLine.groupBy({
+      source.orderLine.groupBy({
         by: ["variantId"],
         where: { order: { status: "DONE" } },
         _sum: { qty: true },
       }),
-      db.store.findMany({
-        where: admin ? {} : { state: "ACTIVE" },
+      source.store.findMany({
+        where: admin ? {} : availableStore,
         select: {
           id: true,
           name: true,
@@ -82,27 +93,27 @@ export async function snapshot(userId?: string) {
         },
         orderBy: { name: "asc" },
       }),
-      db.product.findMany({
+      source.product.findMany({
         where: admin
           ? {}
           : {
               OR: [
-                { active: true, blocked: false, store: { state: "ACTIVE" } },
+                { active: true, blocked: false, store: availableStore },
                 ...(mine ? [{ storeId: mine }] : []),
               ],
             },
         include: { variants: { orderBy: { id: "asc" } } },
         orderBy: { createdAt: "asc" },
       }),
-      db.category.findMany(),
-      db.voucher.findMany({
+      source.category.findMany(),
+      source.voucher.findMany({
         where: admin ? {} : { active: true, expiresAt: { gt: new Date() } },
       }),
-      db.content.findMany({
+      source.content.findMany({
         where: admin ? {} : { active: true },
         orderBy: { createdAt: "desc" },
       }),
-      db.review.findMany({
+      source.review.findMany({
         where: admin ? {} : { hidden: false },
         select: {
           id: true,
@@ -123,17 +134,22 @@ export async function snapshot(userId?: string) {
   const [purchases, orders, messages, withdrawals, ledger, users, audit] =
     await Promise.all([
       user
-        ? db.checkout.findMany({
+        ? source.checkout.findMany({
             where: { userId: user.id },
             include: { orders: { include } },
             orderBy: { createdAt: "desc" },
           })
         : [],
       admin || team
-        ? db.storeOrder.findMany({
+        ? source.storeOrder.findMany({
             where: {
               storeId: admin ? undefined : team,
               status: { not: "WAITING" },
+              checkout: {
+                status: { in: ["PAID", "PARTIAL", "REFUNDED"] },
+                ...(!admin ? { userId: { not: user!.id } } : {}),
+              },
+              ...(!admin ? { store: availableStore } : {}),
             },
             include: {
               ...include,
@@ -145,7 +161,7 @@ export async function snapshot(userId?: string) {
           })
         : [],
       user
-        ? db.message.findMany({
+        ? source.message.findMany({
             where: {
               OR: [{ userId: user.id }, ...(mine ? [{ storeId: mine }] : [])],
             },
@@ -154,19 +170,19 @@ export async function snapshot(userId?: string) {
           })
         : [],
       admin || mine
-        ? db.withdrawal.findMany({
+        ? source.withdrawal.findMany({
             where: admin ? {} : { storeId: mine },
             orderBy: { createdAt: "desc" },
           })
         : [],
       admin || mine
-        ? db.ledger.findMany({
+        ? source.ledger.findMany({
             where: admin ? {} : { storeId: mine },
             orderBy: { createdAt: "desc" },
           })
         : [],
       admin
-        ? db.user.findMany({
+        ? source.user.findMany({
             select: {
               id: true,
               email: true,
@@ -178,7 +194,7 @@ export async function snapshot(userId?: string) {
           })
         : [],
       admin
-        ? db.audit.findMany({ orderBy: { createdAt: "desc" }, take: 150 })
+        ? source.audit.findMany({ orderBy: { createdAt: "desc" }, take: 150 })
         : [],
     ]);
   return {
@@ -206,7 +222,18 @@ export async function snapshot(userId?: string) {
     content,
     reviews,
     purchases,
-    orders,
+    orders: orders.map((o) =>
+      !admin && ["CANCELLED", "REFUNDED", "DONE"].includes(o.status)
+        ? {
+            ...o,
+            notes: "",
+            checkout: {
+              address: "Alamat disembunyikan",
+              user: { name: "Pembeli" },
+            },
+          }
+        : o,
+    ),
     messages,
     withdrawals,
     ledger,
@@ -244,7 +271,7 @@ export async function mutate(tx: Tx, userId: string, input: unknown) {
             product: {
               active: true,
               blocked: false,
-              store: { state: "ACTIVE", vacation: false },
+              store: canBuy(userId),
             },
           },
         });
@@ -286,6 +313,12 @@ export async function mutate(tx: Tx, userId: string, input: unknown) {
       break;
     case "role": {
       check(user.superAdmin && id && id !== userId);
+      if (data.admin === true)
+        check(
+          await tx.user.count({ where: { id, store: null, staff: null } }),
+          "Gunakan akun tanpa peran toko untuk admin.",
+          409,
+        );
       await tx.user.update({
         where: { id, superAdmin: false, suspended: false },
         data: { admin: z.boolean().parse(data.admin) },
@@ -322,6 +355,17 @@ export async function mutate(tx: Tx, userId: string, input: unknown) {
             store: null,
           },
         });
+        check(
+          !(await tx.storeOrder.count({
+            where: {
+              storeId: mine,
+              checkout: { userId: member.id },
+              status: { notIn: ["DONE", "CANCELLED", "REFUNDED"] },
+            },
+          })),
+          "Calon staf masih memiliki pesanan aktif di toko ini",
+          409,
+        );
         await tx.staff.create({ data: { userId: member.id, storeId: mine } });
         await notify(
           tx,
@@ -399,7 +443,20 @@ export async function mutate(tx: Tx, userId: string, input: unknown) {
     }
     case "removeAddress":
       check(id);
-      await tx.address.delete({ where: { id, userId } });
+      {
+        const removed = await tx.address.delete({ where: { id, userId } });
+        if (removed.main) {
+          const next = await tx.address.findFirst({
+            where: { userId },
+            orderBy: { id: "asc" },
+          });
+          if (next)
+            await tx.address.update({
+              where: { id: next.id },
+              data: { main: true },
+            });
+        }
+      }
       break;
     case "read":
       await tx.notice.updateMany({ where: { userId }, data: { read: true } });
@@ -418,7 +475,7 @@ export async function mutate(tx: Tx, userId: string, input: unknown) {
           product: {
             active: true,
             blocked: false,
-            store: { state: "ACTIVE", vacation: false },
+            store: canBuy(userId),
           },
         },
       });
@@ -443,7 +500,11 @@ export async function mutate(tx: Tx, userId: string, input: unknown) {
       else await tx.follow.create({ data: { userId, storeId: id } });
       break;
     case "store": {
-      check(!user.staff);
+      check(
+        !user.staff && (!admin || store),
+        "Gunakan akun non-admin untuk membuka toko",
+        403,
+      );
       const details = z
         .object({
           name: text,
@@ -498,6 +559,13 @@ export async function mutate(tx: Tx, userId: string, input: unknown) {
         .parse(data);
       if (details.state !== "ACTIVE")
         check(details.reason.trim(), "Isi alasan", 400);
+      check(id !== store?.id && id !== user.staff?.storeId);
+      if (details.state === "ACTIVE")
+        check(
+          await tx.store.count({ where: { id, owner: { suspended: false } } }),
+          "Aktifkan akun pemilik terlebih dahulu",
+          409,
+        );
       const s = await tx.store.update({ where: { id }, data: details });
       await notify(
         tx,
@@ -677,7 +745,7 @@ export async function mutate(tx: Tx, userId: string, input: unknown) {
       const storeId = text.parse(data.storeId),
         fromStore = !!data.recipient;
       const to = await tx.store.findFirstOrThrow({
-        where: { id: storeId, state: "ACTIVE" },
+        where: { id: storeId, ...availableStore },
       });
       if (fromStore) check(mine === storeId);
       const buyer = fromStore ? text.parse(data.recipient) : userId;
@@ -717,22 +785,51 @@ export async function mutate(tx: Tx, userId: string, input: unknown) {
     case "withdraw": {
       check(mine);
       const amount = int.min(10000).parse(data.amount);
+      const bank = text.parse(data.bank);
+      const requestKey = z.string().uuid().parse(data.requestKey);
+      const prior = await tx.withdrawal.findUnique({
+        where: { storeId_requestKey: { storeId: mine, requestKey } },
+      });
+      if (prior) {
+        check(
+          prior.bank === bank && prior.amount === amount,
+          "Permintaan penarikan berbeda",
+          409,
+        );
+        return prior.id;
+      }
       const balance = await tx.ledger.aggregate({
         where: { storeId: mine },
         _sum: { amount: true },
       });
       check((balance._sum.amount ?? 0) >= amount, "Saldo tidak cukup", 409);
       const w = await tx.withdrawal.create({
-        data: { storeId: mine, bank: text.parse(data.bank), amount },
+        data: { storeId: mine, bank, amount, requestKey },
       });
       await tx.ledger.create({
         data: { storeId: mine, amount: -amount, reference: "withdraw:" + w.id },
       });
-      break;
+      return w.id;
     }
     case "settle": {
       check(admin && id);
       const status = z.enum(["PAID", "REJECTED"]).parse(data.status);
+      const pending = await tx.withdrawal.findUniqueOrThrow({
+        where: { id, status: "PENDING" },
+        include: {
+          store: { include: { owner: { select: { suspended: true } } } },
+        },
+      });
+      check(
+        pending.store.ownerId !== userId &&
+          pending.storeId !== user.staff?.storeId,
+      );
+      if (status === "PAID")
+        check(
+          pending.store.state === "ACTIVE" && !pending.store.owner.suspended,
+          "Pencairan ditahan karena toko tidak aktif",
+          409,
+        );
       const w = await tx.withdrawal.update({
         where: { id, status: "PENDING" },
         data: { status, proof: text.parse(data.proof) },

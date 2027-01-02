@@ -1,3 +1,4 @@
+import { afterRefund } from "../lib/settlement";
 import { unitPrice } from "../lib/pricing";
 import { validatePhoto } from "./media";
 import { rates, sandbox } from "./providers";
@@ -10,6 +11,7 @@ const checkout = z.object({
   requestKey: key,
   address: key,
   expected: z.number().int().positive(),
+  directQty: z.number().int().min(1).max(99).optional(),
   items: z.array(key).min(1).max(100),
   delivery: z.record(
     key,
@@ -39,6 +41,48 @@ export async function notify(
     return;
   await tx.notice.create({ data: { userId, title, href } });
 }
+export const availableStore = {
+  state: "ACTIVE",
+  owner: { suspended: false },
+} as const;
+export function canBuy(userId: string) {
+  return {
+    ...availableStore,
+    vacation: false,
+    ownerId: { not: userId },
+    staff: { none: { userId } },
+  };
+}
+export async function selection(
+  tx: Tx,
+  userId: string,
+  items: string[],
+  directQty?: number,
+) {
+  const include = { product: { include: { store: true } } } as const;
+  const filter = { product: { store: canBuy(userId) } };
+  if (directQty !== undefined) {
+    check(
+      items.length === 1 &&
+        Number.isInteger(directQty) &&
+        directQty >= 1 &&
+        directQty <= 99,
+      "Jumlah tidak valid",
+      400,
+    );
+    const variant = await tx.variant.findFirst({
+      where: { id: items[0], ...filter },
+      include,
+    });
+    check(variant, "Produk tidak tersedia atau milik toko sendiri", 409);
+    return [{ variant, variantId: variant.id, qty: directQty }];
+  }
+  return tx.cartItem.findMany({
+    where: { userId, variantId: { in: items }, variant: filter },
+    include: { variant: { include } },
+    orderBy: { variantId: "asc" },
+  });
+}
 export async function place(tx: Tx, user: User, input: unknown) {
   check(local || sandbox, "Kurir produksi belum dikonfigurasi.", 503);
   const data = checkout.parse(input);
@@ -51,13 +95,7 @@ export async function place(tx: Tx, user: User, input: unknown) {
     where: { userId, id: data.address },
   });
   check(address, "Lengkapi alamat pengiriman", 400);
-  const cart = await tx.cartItem.findMany({
-    where: { userId, variantId: { in: data.items } },
-    include: {
-      variant: { include: { product: { include: { store: true } } } },
-    },
-    orderBy: { variantId: "asc" },
-  });
+  const cart = await selection(tx, userId, data.items, data.directQty);
   check(
     cart.length === data.items.length,
     "Keranjang berubah. Periksa kembali.",
@@ -156,6 +194,7 @@ export async function place(tx: Tx, user: User, input: unknown) {
       shipping: d.shipping,
       notes: d.notes,
       commission,
+      commissionRate: items[0].variant.product.store.commission,
       discount,
       voucher: d.voucher || null,
       amount,
@@ -173,7 +212,9 @@ export async function place(tx: Tx, user: User, input: unknown) {
   await tx.checkout.create({
     data: {
       id,
-      address: address.detail,
+      address: address.postal
+        ? address.detail + " · Kode pos " + address.postal
+        : address.detail,
       userId,
       requestKey: data.requestKey,
       total,
@@ -191,9 +232,14 @@ export async function place(tx: Tx, user: User, input: unknown) {
       reason: id,
     })),
   });
-  await tx.cartItem.deleteMany({
-    where: { userId, variantId: { in: data.items } },
-  });
+  if (!data.directQty)
+    await tx.cartItem.deleteMany({
+      where: {
+        userId,
+        variantId: { in: data.items },
+        variant: { product: { store: canBuy(userId) } },
+      },
+    });
   return id;
 }
 async function release(tx: Tx, id: string) {
@@ -224,7 +270,15 @@ async function transition(
 ) {
   const o = await tx.storeOrder.update({
     where: { id },
-    data: { status, tracking, events: { create: { status } } },
+    data: {
+      status,
+      tracking,
+      escalatedAt: null,
+      ...(status === "CANCELLED" || status === "REFUNDED"
+        ? { commission: 0, net: 0 }
+        : {}),
+      events: { create: { status } },
+    },
     include: { store: true, checkout: true },
   });
   if (status === "CANCELLED") await release(tx, id);
@@ -270,6 +324,15 @@ export async function payment(
   )
     result = "EXPIRED";
   else check(result !== "EXPIRED");
+  if (result === "RETRY" || (result === "PAID" && !c.payments[0]?.external)) {
+    check(
+      !(await tx.storeOrder.count({
+        where: { checkoutId: id, NOT: { store: canBuy(userId) } },
+      })),
+      "Toko tidak tersedia. Reservasi akan kedaluwarsa otomatis.",
+      409,
+    );
+  }
   if (result === "RETRY") {
     check(c.status === "FAILED");
     await tx.checkout.update({
@@ -325,15 +388,27 @@ export async function processOrder(
     .parse(body);
   const o = await tx.storeOrder.findUnique({
     where: { id: d.id },
-    include: { issue: true, checkout: true, lines: true },
+    include: {
+      issue: true,
+      checkout: true,
+      lines: true,
+      store: { select: { ownerId: true } },
+    },
   });
   check(o);
   const buyer = o.checkout.userId === user.id,
-    seller = store?.id === o.storeId && store.state === "ACTIVE";
+    affiliated = store?.id === o.storeId,
+    seller =
+      !buyer &&
+      affiliated &&
+      store.state === "ACTIVE" &&
+      !!(await tx.store.count({ where: { id: o.storeId, ...availableStore } })),
+    moderator = user.admin && !buyer && !affiliated;
   const { id, status, issue } = o;
   if (d.step === "review") {
     check(
       buyer &&
+        !affiliated &&
         status === "DONE" &&
         d.line &&
         d.rating &&
@@ -377,7 +452,7 @@ export async function processOrder(
       return;
     }
     check(
-      user.admin &&
+      moderator &&
         d.step === "resolve" &&
         d.refund !== undefined &&
         d.refund <= o.amount &&
@@ -396,10 +471,21 @@ export async function processOrder(
       } else
         await tx.storeOrder.update({
           where: { id },
-          data: { net: Math.max(0, o.net - refund) },
+          data: afterRefund(o, refund),
         });
       await reconcile(tx, o.checkoutId);
     }
+    if (!refund)
+      await tx.storeOrder.update({
+        where: { id },
+        data: { updatedAt: new Date() },
+      });
+    await notify(
+      tx,
+      o.store.ownerId,
+      "Keputusan sengketa · " + id,
+      "/seller/orders/" + id,
+    );
     await notify(
       tx,
       o.checkout.userId,
@@ -408,8 +494,21 @@ export async function processOrder(
     );
     return;
   }
+  if (d.step === "confirmDelivery" || d.step === "lost") {
+    check(
+      moderator && o.escalatedAt && status === "SHIPPED" && d.text.length >= 8,
+    );
+    await tx.storeOrder.update({ where: { id }, data: { resolution: d.text } });
+    if (d.step === "confirmDelivery") await transition(tx, id, "DELIVERED");
+    else {
+      check(local);
+      await transition(tx, id, "REFUNDED");
+      await reconcile(tx, o.checkoutId);
+    }
+    return;
+  }
   if (d.step === "CANCELLED") {
-    check((buyer || seller || user.admin) && status === "NEW" && local);
+    check((buyer || seller || moderator) && status === "NEW" && local);
     await transition(tx, id, "CANCELLED");
     await reconcile(tx, o.checkoutId);
     return;
@@ -447,22 +546,56 @@ export async function sweep(tx: Tx) {
     take: 25,
   });
   for (const c of expired) await payment(tx, c.id, c.userId, "EXPIRED");
+  const hoursAgo = (h: number) => new Date(Date.now() - h * 3600000);
   const overdue = await tx.storeOrder.findMany({
     where: {
-      status: { in: ["NEW", "DELIVERED"] },
-      updatedAt: { lte: new Date(Date.now() - 86400000) },
+      escalatedAt: null,
       NOT: { issue: { is: { status: "OPEN" } } },
+      OR: [
+        { status: "NEW", updatedAt: { lte: hoursAgo(24) } },
+        {
+          status: { in: ["PROCESSING", "PACKED"] },
+          OR: [
+            { updatedAt: { lte: hoursAgo(48) } },
+            {
+              events: {
+                some: {
+                  status: "PROCESSING",
+                  createdAt: { lte: hoursAgo(48) },
+                },
+              },
+            },
+          ],
+        },
+        { status: "SHIPPED", updatedAt: { lte: hoursAgo(168) } },
+        { status: "DELIVERED", updatedAt: { lte: hoursAgo(48) } },
+      ],
     },
+    orderBy: { updatedAt: "asc" },
     take: 50,
   });
-  for (const order of overdue) {
-    if (local && order.status === "NEW") {
-      await transition(tx, order.id, "CANCELLED");
-      await reconcile(tx, order.checkoutId);
-    } else if (
-      order.status === "DELIVERED" &&
-      order.updatedAt.getTime() <= Date.now() - 172800000
-    )
-      await transition(tx, order.id, "DONE");
+  for (const o of overdue) {
+    if (o.status === "DELIVERED") await transition(tx, o.id, "DONE");
+    else if (local && o.status !== "SHIPPED") {
+      await transition(tx, o.id, "CANCELLED");
+      await reconcile(tx, o.checkoutId);
+    } else {
+      await tx.storeOrder.update({
+        where: { id: o.id },
+        data: { escalatedAt: new Date() },
+      });
+      const admins = await tx.user.findMany({
+        where: { admin: true, alerts: true, suspended: false },
+        select: { id: true },
+      });
+      if (admins.length)
+        await tx.notice.createMany({
+          data: admins.map((a) => ({
+            userId: a.id,
+            title: "Tinjau pesanan terlambat · " + o.id,
+            href: "/admin/orders/" + o.id,
+          })),
+        });
+    }
   }
 }
