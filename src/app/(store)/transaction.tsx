@@ -1,56 +1,11 @@
 "use client";
-import { totals } from "@/lib/settlement";
+import { OrderCard, OrderDetail } from "./order-ui";
 import { Photo, UploadPhoto } from "@/components/photo";
-import {
-  useMarket,
-  LoginRequired,
-  Status,
-  type MarketData,
-} from "@/components/market";
+import { useMarket, LoginRequired, Status, states } from "@/components/market";
 import { useRouter } from "next/navigation";
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { rupiah } from "@/lib/catalog";
-type Purchase = MarketData["purchases"][number];
-export function OrderCard({ checkout: c }: { checkout: Purchase }) {
-  const refund = ["REFUNDED", "PARTIAL"].includes(c.status)
-    ? c.orders.reduce((n, o) => n + totals(o).refund, 0)
-    : 0;
-  return (
-    <section className="panel space-y-4">
-      <div className="row">
-        <Link href={"/checkout/" + c.id} className="font-bold">
-          {c.id}
-        </Link>
-        <Status value={c.status} />
-      </div>
-      {c.orders.map((o) => (
-        <div key={o.id} className="row border-t pt-4">
-          <div>
-            <b>{o.storeId}</b>
-            <p>{o.lines.map((l) => l.title + " × " + l.qty).join(", ")}</p>
-            <Status value={o.status} />
-          </div>
-          <Link className="outline-btn" href={"/orders/" + o.id}>
-            Detail pesanan
-          </Link>
-        </div>
-      ))}
-      <div className="row">
-        <b>
-          {refund > 0 ? "Setelah refund " : ""}
-          {rupiah(c.total - refund)}
-        </b>
-        {refund > 0 && <span>Refund {rupiah(refund)}</span>}
-        {["PENDING", "FAILED"].includes(c.status) && (
-          <Link className="action" href={"/payment/" + c.id}>
-            Lanjutkan pembayaran
-          </Link>
-        )}
-      </div>
-    </section>
-  );
-}
 function Deadline({ end }: { end: Date }) {
   const [s, set] = useState<number>();
   useEffect(() => {
@@ -102,287 +57,258 @@ export function Transaction({ view, id }: { view: string; id: string }) {
       );
   };
   const invoice = view === "invoice";
-  return (
-    <main className="desk max-w-3xl">
-      <Link href="/orders" className="no-print">
-        ← Pesanan Saya
-      </Link>
-      {!order ? (
-        <>
-          <section className="panel space-y-4">
-            <div className="row">
-              <h1 className="heading">
-                {view === "checkout" ? "Detail transaksi" : "Pembayaran"}
-              </h1>
-              <Status value={c.status} />
-            </div>
-            <p className="muted">Tagihan awal</p>
-            <b className="text-3xl text-primary">{rupiah(c.total)}</b>
-            <p>{c.address}</p>
-            {sandbox && c.status === "PENDING" && (
-              <>
-                <Deadline end={c.expiresAt} />
-                <button
-                  className="action"
-                  onClick={async () => {
-                    const res = await fetch("/api/pay", {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({ id: c.id }),
-                    });
-                    if (res.ok) location.assign((await res.json()).url);
-                    else say("Sesi pembayaran belum tersedia");
-                  }}
-                >
-                  Bayar di Midtrans Sandbox
-                </button>
-              </>
-            )}
-            {local && c.status === "PENDING" && (
-              <>
-                <Deadline end={c.expiresAt} />
-                <p>Simulasi lokal tanpa transfer uang.</p>
-                <div className="row">
-                  <button className="outline-btn" onClick={() => pay("FAILED")}>
-                    Simulasikan gagal
-                  </button>
-                  <button className="action" onClick={() => pay("PAID")}>
-                    Simulasikan berhasil
-                  </button>
-                </div>
-              </>
-            )}
-            {c.status === "FAILED" && (
-              <button className="action" onClick={() => pay("RETRY")}>
-                Coba lagi
-              </button>
-            )}
-          </section>
-          <OrderCard checkout={c} />
-        </>
-      ) : (
-        <>
-          <section className="panel space-y-5">
-            <div className="row">
-              <h1 className="heading">
-                {invoice ? "Invoice" : "Detail Pesanan"}
-              </h1>
-              <Status value={order.status} />
-            </div>
-            <b>
-              {id} · {order.storeId}
-            </b>
-            <p>{c.address}</p>
-            {order.lines.map((l) => (
-              <div key={l.id} className="row border-t pt-4">
-                <span>
-                  {l.title} × {l.qty}
-                </span>
-                <b>{rupiah(l.price * l.qty)}</b>
-              </div>
-            ))}
-            <div className="row">
-              Ongkir {order.shipping}
-              <b>{rupiah(order.fee)}</b>
-            </div>
-            <div className="row">
-              Voucher {order.voucher}
-              <b>−{rupiah(order.discount)}</b>
-            </div>
-            <div className="row border-t pt-4 font-bold">
-              Total toko
-              <b className="text-xl text-primary">{rupiah(order.amount)}</b>
-            </div>
-            {totals(order).refund > 0 && c.status !== "EXPIRED" && (
-              <div className="panel space-y-2">
-                <p>
-                  Refund {rupiah(totals(order).refund)} · termasuk ongkir{" "}
-                  {rupiah(order.fee - totals(order).shipping)}
-                </p>
-                <b>Setelah refund {rupiah(totals(order).retained)}</b>
-              </div>
-            )}
-            {order.escalatedAt && (
-              <p className="notice">Pesanan terlambat sedang ditinjau admin.</p>
-            )}
-            {order.resolution && <p>Keputusan admin · {order.resolution}</p>}
-            {order.issue && (
-              <p className="notice">
-                <Link href={"/resolution/" + id}>
-                  Detail sengketa · {order.issue.detail}
-                </Link>{" "}
-                · {order.issue.status} ·{" "}
-                {order.issue.refund > 0
-                  ? "Refund sengketa " + rupiah(order.issue.refund)
-                  : ""}{" "}
-                {order.issue.reply}
-                <Photo id={order.issue.photo} />
-              </p>
-            )}
-            {invoice ? (
+  if (!order)
+    return (
+      <main className="desk max-w-3xl">
+        <Link href="/orders">← Pesanan Saya</Link>
+        <section className="panel space-y-4">
+          <div className="row">
+            <h1 className="heading">
+              {view === "checkout" ? "Detail transaksi" : "Pembayaran"}
+            </h1>
+            <Status value={c.status} />
+          </div>
+          <p className="muted">Tagihan awal</p>
+          <b className="text-3xl text-primary">{rupiah(c.total)}</b>
+          <p>{c.address}</p>
+          {sandbox && c.status === "PENDING" && (
+            <>
+              <Deadline end={c.expiresAt} />
               <button
-                className="action no-print"
-                onClick={() => window.print()}
+                className="action"
+                onClick={async () => {
+                  const res = await fetch("/api/pay", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ id: c.id }),
+                  });
+                  if (res.ok) location.assign((await res.json()).url);
+                  else say("Sesi pembayaran belum tersedia");
+                }}
               >
-                Cetak / PDF
+                Bayar di Midtrans Sandbox
               </button>
-            ) : (
+            </>
+          )}
+          {local && c.status === "PENDING" && (
+            <>
+              <Deadline end={c.expiresAt} />
+              <p>Simulasi lokal tanpa transfer uang.</p>
               <div className="row">
-                <Link className="outline-btn" href={base + "/invoice"}>
-                  Invoice
-                </Link>
-                <Link className="outline-btn" href={"/checkout/" + c.id}>
-                  Transaksi induk
-                </Link>
-                <Link
-                  className="outline-btn"
-                  href={
-                    "/chat?" +
-                    new URLSearchParams({
-                      store: order.storeId,
-                      order: order.id,
-                    })
-                  }
-                >
-                  Chat penjual
-                </Link>
+                <button className="outline-btn" onClick={() => pay("FAILED")}>
+                  Simulasikan gagal
+                </button>
+                <button className="action" onClick={() => pay("PAID")}>
+                  Simulasikan berhasil
+                </button>
               </div>
-            )}
-          </section>
-          {!invoice && (
-            <section className="panel space-y-4">
-              <h2 className="heading">Riwayat pesanan</h2>
-              {order.tracking && <p>Resi {order.tracking}</p>}
-              {order.events.map((e) => (
-                <div className="row border-l-2 border-brand pl-4" key={e.id}>
-                  <Status value={e.status} />
-                  <span className="muted">
-                    {new Date(e.createdAt).toLocaleString("id-ID", {
-                      timeZone: "Asia/Jakarta",
-                    })}
-                  </span>
-                </div>
-              ))}
-              {order.issue?.status !== "OPEN" && (
-                <div className="row">
-                  {(local || order.status !== "NEW") &&
-                    (["NEW", "SHIPPED", "DELIVERED"] as string[]).includes(
-                      order.status,
-                    ) && (
-                      <button
-                        className="action"
-                        onClick={() => {
-                          if (order.status === "NEW" && view !== "cancel")
-                            return router.push(base + "/cancel");
-                          if (confirm("Konfirmasi tindakan ini?"))
-                            void run("order", {
-                              id,
-                              step:
-                                order.status === "NEW"
-                                  ? "CANCELLED"
-                                  : order.status === "SHIPPED"
-                                    ? "DELIVERED"
-                                    : "DONE",
-                            });
-                        }}
-                      >
-                        {order.status === "NEW"
-                          ? view === "cancel"
-                            ? "Konfirmasi pembatalan"
-                            : "Batalkan pesanan"
-                          : order.status === "SHIPPED"
-                            ? "Pesanan diterima"
-                            : "Selesaikan pesanan"}
-                      </button>
-                    )}
-                  {!order.issue &&
-                    ["PROCESSING", "PACKED", "SHIPPED", "DELIVERED"].includes(
-                      order.status,
-                    ) && (
-                      <>
-                        <Link
-                          className="outline-btn"
-                          href={base + "/complaint"}
-                        >
-                          Ajukan komplain
-                        </Link>
-                        <Link className="outline-btn" href={base + "/return"}>
-                          Ajukan retur
-                        </Link>
-                      </>
-                    )}
-                  {order.status === "DONE" && (
-                    <Link className="action" href={base + "/review"}>
-                      Ulas produk
-                    </Link>
-                  )}
-                </div>
-              )}
-              {view === "review" &&
-                order.lines.map((l) =>
-                  l.review ? (
-                    <p key={l.id}>{l.review.text}</p>
-                  ) : (
-                    <form
-                      key={l.id}
-                      className="form-stack"
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        const f = new FormData(e.currentTarget);
+            </>
+          )}
+          {c.status === "FAILED" && (
+            <button className="action" onClick={() => pay("RETRY")}>
+              Coba lagi
+            </button>
+          )}
+        </section>
+        <OrderCard checkout={c} showPay={view === "checkout"} />
+      </main>
+    );
+  const actionable =
+    !invoice &&
+    ["NEW", "PROCESSING", "PACKED", "SHIPPED", "DELIVERED", "DONE"].includes(
+      order.status,
+    ) &&
+    (order.status !== "NEW" || local) &&
+    order.issue?.status !== "OPEN" &&
+    (!order.issue || ["SHIPPED", "DELIVERED", "DONE"].includes(order.status));
+  return (
+    <OrderDetail order={order} checkout={c} invoice={invoice}>
+      {order.escalatedAt && (
+        <p className="notice">Pesanan terlambat sedang ditinjau admin.</p>
+      )}
+      {order.resolution && <p>Keputusan admin · {order.resolution}</p>}
+      {order.issue && (
+        <section className="panel space-y-3 wrap-anywhere">
+          <div className="row">
+            <b>{order.issue.type === "return" ? "Retur" : "Komplain"}</b>
+            <span className="text-xs font-semibold text-primary">
+              {states[order.issue.status] ??
+                (order.issue.status === "RESOLVED"
+                  ? "Selesai"
+                  : order.issue.status)}
+            </span>
+          </div>
+          <p>{order.issue.detail}</p>
+          <Photo id={order.issue.photo} />
+          {order.issue.reply && (
+            <div className="rounded-xl bg-slate-50 p-3">
+              <b className="block text-xs">Balasan penjual</b>
+              {order.issue.reply}
+            </div>
+          )}
+          {view !== "resolution" && !invoice && (
+            <Link
+              className="block text-xs font-bold text-primary"
+              href={"/resolution/" + id}
+            >
+              Detail sengketa
+            </Link>
+          )}
+        </section>
+      )}
+      {actionable && (
+        <section className="panel space-y-4">
+          {!["review", "return", "complaint"].includes(view) && (
+            <div className="grid gap-2">
+              {(local || order.status !== "NEW") &&
+                (["NEW", "SHIPPED", "DELIVERED"] as string[]).includes(
+                  order.status,
+                ) && (
+                  <button
+                    className={
+                      order.status === "NEW"
+                        ? "outline-btn text-destructive bg-rose-50"
+                        : "action"
+                    }
+                    onClick={() => {
+                      if (order.status === "NEW" && view !== "cancel")
+                        return router.push(base + "/cancel");
+                      if (
+                        confirm(
+                          order.status === "NEW"
+                            ? "Batalkan pesanan ini?"
+                            : order.status === "SHIPPED"
+                              ? "Pesanan sudah kamu terima?"
+                              : "Selesaikan pesanan dan teruskan dana ke penjual?",
+                        )
+                      )
                         void run("order", {
                           id,
-                          step: "review",
-                          line: l.id,
-                          text: f.get("text"),
-                          photo: f.get("photo"),
-                          rating: Number(f.get("rating")),
+                          step:
+                            order.status === "NEW"
+                              ? "CANCELLED"
+                              : order.status === "SHIPPED"
+                                ? "DELIVERED"
+                                : "DONE",
                         });
-                      }}
-                    >
-                      <b>{l.title}</b>
-                      <select className="field" name="rating">
-                        {[5, 4, 3, 2, 1].map((n) => (
-                          <option value={n} key={n}>
-                            {"★".repeat(n)}
-                          </option>
-                        ))}
-                      </select>
-                      <textarea required className="field" name="text" />
-                      <UploadPhoto visible label="Foto ulasan" />
-                      <button className="action">Kirim ulasan</button>
-                    </form>
-                  ),
+                    }}
+                  >
+                    {order.status === "NEW"
+                      ? view === "cancel"
+                        ? "Konfirmasi pembatalan"
+                        : "Batalkan pesanan"
+                      : order.status === "SHIPPED"
+                        ? "Pesanan diterima"
+                        : "Selesaikan pesanan"}
+                  </button>
                 )}
-              {!order.issue && ["return", "complaint"].includes(view) && (
+              {!order.issue &&
+                ["PROCESSING", "PACKED", "SHIPPED", "DELIVERED"].includes(
+                  order.status,
+                ) && (
+                  <>
+                    <Link className="outline-btn" href={base + "/complaint"}>
+                      Ajukan komplain
+                    </Link>
+                    <Link className="outline-btn" href={base + "/return"}>
+                      Ajukan retur
+                    </Link>
+                  </>
+                )}
+              {order.status === "DONE" && (
+                <Link className="action" href={base + "/review"}>
+                  {order.lines.every((l) => l.review)
+                    ? "Lihat ulasan"
+                    : "Ulas produk"}
+                </Link>
+              )}
+            </div>
+          )}
+          {view === "review" &&
+            order.status === "DONE" &&
+            order.lines.map((l) =>
+              l.review ? (
+                <div key={l.id} className="space-y-2">
+                  <b>{l.title}</b>
+                  <p className="text-amber-600">
+                    {"★".repeat(l.review.rating)}
+                  </p>
+                  <p className="wrap-anywhere">{l.review.text}</p>
+                  <Photo id={l.review.photo} />
+                </div>
+              ) : (
                 <form
+                  key={l.id}
                   className="form-stack"
-                  onSubmit={async (e) => {
+                  onSubmit={(e) => {
                     e.preventDefault();
-                    if (
-                      await run("order", {
-                        id,
-                        step: view,
-                        photo: new FormData(e.currentTarget).get("photo"),
-                        text: new FormData(e.currentTarget).get("text"),
-                      })
-                    )
-                      router.push(base);
+                    const f = new FormData(e.currentTarget);
+                    void run("order", {
+                      id,
+                      step: "review",
+                      line: l.id,
+                      text: f.get("text"),
+                      photo: f.get("photo"),
+                      rating: Number(f.get("rating")),
+                    });
                   }}
                 >
-                  <label>
-                    Jelaskan kendala
-                    <textarea name="text" required className="field" />
-                  </label>
-                  <UploadPhoto label="Bukti kendala" />
-                  <button className="action">
-                    Kirim pengajuan {view === "return" ? "retur" : "komplain"}
-                  </button>
+                  <b>{l.title}</b>
+                  <select
+                    aria-label="Nilai produk"
+                    className="field"
+                    name="rating"
+                  >
+                    {[5, 4, 3, 2, 1].map((n) => (
+                      <option value={n} key={n}>
+                        {"★".repeat(n)}
+                      </option>
+                    ))}
+                  </select>
+                  <textarea
+                    required
+                    className="field"
+                    name="text"
+                    aria-label="Ulasan"
+                    placeholder="Tulis ulasan produk"
+                  />
+                  <UploadPhoto visible label="Foto ulasan" />
+                  <button className="action">Kirim ulasan</button>
                 </form>
-              )}
-            </section>
-          )}
-        </>
+              ),
+            )}
+          {!order.issue &&
+            ["PROCESSING", "PACKED", "SHIPPED", "DELIVERED"].includes(
+              order.status,
+            ) &&
+            ["return", "complaint"].includes(view) && (
+              <form
+                className="form-stack"
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (
+                    await run("order", {
+                      id,
+                      step: view,
+                      photo: new FormData(e.currentTarget).get("photo"),
+                      text: new FormData(e.currentTarget).get("text"),
+                    })
+                  )
+                    router.push(base);
+                }}
+              >
+                <label>
+                  Jelaskan kendala
+                  <textarea name="text" required className="field" />
+                </label>
+                <UploadPhoto label="Bukti kendala" />
+                <button className="action">
+                  Kirim pengajuan {view === "return" ? "retur" : "komplain"}
+                </button>
+              </form>
+            )}
+        </section>
       )}
-    </main>
+    </OrderDetail>
   );
 }

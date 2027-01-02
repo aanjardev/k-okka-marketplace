@@ -84,6 +84,22 @@ for (const name of ["buyer", "seller1", "admin"]) {
       await page.waitForURL("**/success");
       await click("Detail pesanan");
       await expect(page).toHaveURL(/\/orders\/.+/);
+      const orderId = new URL(page.url()).pathname.split("/").at(-1)!;
+      await expect(page.getByText("Ringkasan pembayaran")).toBeVisible();
+      await click("Riwayat pesanan");
+      await expect(
+        page.locator("details[open]").getByText("Menunggu pembayaran"),
+      ).toBeVisible();
+      await click("Invoice");
+      await expect(page.getByText("Cetak / PDF")).toBeVisible();
+      await page.goto("/orders?status=diproses");
+      const search = page.getByLabel("Cari pesanan");
+      await search.fill(orderId);
+      await expect(page.getByRole("article")).toHaveCount(1);
+      await search.fill("pesanan tidak ada 99999");
+      await expect(page.getByText("Pesanan tidak ditemukan")).toBeVisible();
+      await click("Hapus pencarian");
+      await expect(search).toHaveValue("");
     }
     for (const url of buyer
       ? ["/", "/products", "/orders", "/chat", "/product/original"]

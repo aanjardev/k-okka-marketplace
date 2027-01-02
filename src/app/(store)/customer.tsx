@@ -7,7 +7,7 @@ import {
   authRequest,
 } from "@/components/market";
 import { rupiah } from "@/lib/catalog";
-import { OrderCard } from "./transaction";
+import { OrderCard, OrderList, orderGroups } from "./order-ui";
 import Link from "next/link";
 
 import { AddressBook } from "./addresses";
@@ -22,9 +22,6 @@ import {
   ChevronRight,
   ChevronLeft,
   Wallet,
-  Truck,
-  CheckCircle2,
-  Boxes,
   MessageCircle,
   History,
   Devices,
@@ -83,23 +80,6 @@ const groups = [
   },
 ] as const;
 const menu = [...primary, ...groups.flatMap((g) => [...g.links])];
-const stages = [
-  { id: "bayar", label: "Belum Bayar", icon: Wallet, states: ["WAITING"] },
-  {
-    id: "diproses",
-    label: "Diproses",
-    icon: Package,
-    states: ["NEW", "PROCESSING", "PACKED"],
-  },
-  { id: "dikirim", label: "Dikirim", icon: Truck, states: ["SHIPPED"] },
-  { id: "diterima", label: "Diterima", icon: Boxes, states: ["DELIVERED"] },
-  {
-    id: "selesai",
-    label: "Selesai",
-    icon: CheckCircle2,
-    states: ["DONE"],
-  },
-];
 export function Customer({ url, status }: { url: string; status?: string }) {
   const { user: profile, run, purchases: orders, say, vouchers } = useMarket();
   const { favorites, merchants } = useShop();
@@ -120,14 +100,8 @@ export function Customer({ url, status }: { url: string; status?: string }) {
   const title = menu.find(([path]) => path === url)?.[1];
   const home = url === "/account";
   const unread = profile.notices.filter((n) => !n.read).length;
-  const filters = stages.map((stage) => ({
-    ...stage,
-    items: orders.filter((c) =>
-      c.orders.some((o) => stage.states.includes(o.status)),
-    ),
-  }));
-  const active = filters.find((f) => f.id === status);
-  const visible = active?.items ?? orders;
+  const orderTabs = orderGroups(orders);
+  const filters = orderTabs.slice(1, 6);
   const quick = [
     ["/wishlist", "Wishlist", Heart, favorites.length],
     [
@@ -293,40 +267,7 @@ export function Customer({ url, status }: { url: string; status?: string }) {
             </div>
           </>
         )}
-        {url === "/orders" && (
-          <>
-            <nav aria-label="Status pesanan" className="flex flex-wrap gap-2">
-              <Link
-                href="/orders"
-                className="chip"
-                aria-current={!active ? "page" : undefined}
-              >
-                Semua
-              </Link>
-              {filters.map((f) => (
-                <Link
-                  key={f.id}
-                  className="chip"
-                  aria-current={active === f ? "page" : undefined}
-                  href={"/orders?status=" + f.id}
-                >
-                  {f.label} ({f.items.length})
-                </Link>
-              ))}
-            </nav>
-            {visible.length ? (
-              visible.map((c) => <OrderCard key={c.id} checkout={c} />)
-            ) : active ? (
-              <div className="panel text-center">
-                Tidak ada pesanan dengan status ini.
-              </div>
-            ) : (
-              <Link className="action" href="/products">
-                Mulai belanja
-              </Link>
-            )}
-          </>
-        )}
+        {url === "/orders" && <OrderList groups={orderTabs} status={status} />}
         {url === "/account/addresses" && <AddressBook manage />}
         {url === "/account/profile" && (
           <form
