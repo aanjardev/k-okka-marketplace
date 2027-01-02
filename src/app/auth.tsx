@@ -39,6 +39,7 @@ export default function Auth({ view: v }: { view: string }) {
     return path + (query.size ? "?" + query : "");
   }
   const { google, local } = useMarket();
+  const [checkCart, setCheckCart] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [show, toggle] = useState(false);
@@ -96,8 +97,13 @@ export default function Auth({ view: v }: { view: string }) {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ action: "merge", cart }),
-        });
-        if (result.ok) sessionStorage.removeItem("kokka:guest");
+        }).catch(() => null);
+        if (!result?.ok) {
+          sessionStorage.removeItem("next");
+          setCheckCart(true);
+          return;
+        }
+        sessionStorage.removeItem("kokka:guest");
       }
       const next = sessionStorage.getItem("next") || "/account";
       sessionStorage.removeItem("next");
@@ -137,7 +143,23 @@ export default function Auth({ view: v }: { view: string }) {
           />
         </Link>
         <h1 className="mt-8 text-3xl font-extrabold">{titles[v]}</h1>
-        {v === "session-expired" ? (
+        {checkCart ? (
+          <>
+            <p role="alert">
+              Berhasil masuk. Periksa isi keranjang karena sinkronisasi belum
+              terkonfirmasi.
+            </p>
+            <button
+              className="action"
+              onClick={() => {
+                // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- Remount the root market provider with the new session.
+                location.assign("/cart");
+              }}
+            >
+              Periksa keranjang
+            </button>
+          </>
+        ) : v === "session-expired" ? (
           <>
             <Link className="action" href="/login">
               Masuk kembali
@@ -264,11 +286,19 @@ export default function Auth({ view: v }: { view: string }) {
               <button
                 className="outline-btn w-full"
                 onClick={async () => {
-                  const response = await authRequest("sign-in/social", {
-                    provider: "google",
-                    callbackURL: seller ? destination : "/account",
-                  });
-                  location.assign(response.url);
+                  try {
+                    const response = await authRequest("sign-in/social", {
+                      provider: "google",
+                      callbackURL: seller ? destination : "/account",
+                    });
+                    location.assign(response.url);
+                  } catch (e) {
+                    setError(
+                      e instanceof Error
+                        ? e.message
+                        : "Gagal masuk dengan Google.",
+                    );
+                  }
                 }}
               >
                 Masuk dengan Google

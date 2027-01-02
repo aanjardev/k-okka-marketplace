@@ -75,9 +75,19 @@ export async function authRequest(path: string, body: object) {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
+  }).catch(() => {
+    throw Error(
+      "Tidak dapat terhubung ke server. Periksa koneksi lalu coba lagi.",
+    );
   });
-  const data = await res.json();
-  if (!res.ok) throw Error(data.message || "Gagal memproses akun");
+  if (res.status === 429)
+    throw Error("Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.");
+  if (res.status >= 500)
+    throw Error("Layanan akun sedang bermasalah. Coba lagi sebentar.");
+  const data = await res.json().catch(() => {
+    throw Error("Respons server tidak lengkap. Silakan coba lagi.");
+  });
+  if (!res.ok) throw Error(data?.message || "Gagal memproses akun");
   return data;
 }
 export async function logout() {

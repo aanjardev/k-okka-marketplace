@@ -150,3 +150,23 @@ test("tamu memilih wilayah tanpa menyimpan data penerima", async ({ page }) => {
     page.getByText(/Kebon Jeruk, Kebon Jeruk/).first(),
   ).toBeVisible();
 });
+
+test("login bisa dicoba ulang setelah koneksi terputus", async ({ page }) => {
+  expect(process.env.MARKET_MODE).toBe("local");
+  expect(process.env.BETTER_AUTH_URL).toBe(origin);
+  await page.goto("/login");
+  const submit = page.locator("form button.action");
+  await page.locator("[name=email]").fill("buyer@example.test");
+  await page.locator("[name=pass]").fill(process.env.SEED_PASSWORD!);
+  await page.route(
+    "**/api/auth/sign-in/email",
+    (route) => route.abort("connectionfailed"),
+    { times: 1 },
+  );
+  await submit.click();
+  await expect(page.locator("form").getByRole("alert")).toContainText(
+    "Tidak dapat terhubung",
+  );
+  await submit.click();
+  await page.waitForURL("**/account");
+});
