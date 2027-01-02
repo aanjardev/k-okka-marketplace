@@ -245,7 +245,7 @@ export function Transaction({ view, id }: { view: string; id: string }) {
           </section>
           {!invoice && (
             <section className="panel space-y-4">
-              <h2 className="heading">Status Riwayat Pelacakan</h2>
+              <h2 className="heading">Riwayat pesanan</h2>
               {order.tracking && <p>Resi {order.tracking}</p>}
               {order.events.map((e) => (
                 <div className="row border-l-2 border-brand pl-4" key={e.id}>

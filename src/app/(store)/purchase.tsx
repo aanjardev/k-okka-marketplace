@@ -170,9 +170,7 @@ export default function Purchase({
       <h1 className="mt-4 text-2xl font-extrabold md:text-3xl">
         {checkout ? "Pengiriman dan Pembayaran" : "Keranjang Belanja"}
       </h1>
-      {direct && (
-        <p className="notice">Beli langsung · Isi keranjang tetap tersimpan.</p>
-      )}
+      {direct && <p className="notice">Isi keranjang tetap tersimpan.</p>}
       {direct && invalid.length > 0 && <p>Produk tidak tersedia.</p>}
       {!direct &&
         invalid.map((id) => (
@@ -423,11 +421,9 @@ export default function Purchase({
                     ? "Lengkapi alamat"
                     : "Buat pesanan"}
             </button>
-            <p className="muted">
-              {local
-                ? "Mode lokal · Tarif contoh per kg, pembayaran simulasi"
-                : "Satu pembayaran untuk semua toko"}
-            </p>
+            {local && (
+              <p className="muted">Simulasi lokal · Tanpa pembayaran nyata</p>
+            )}
           </section>
         </div>
       )}

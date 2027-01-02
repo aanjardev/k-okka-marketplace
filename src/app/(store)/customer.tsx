@@ -51,7 +51,18 @@ export function Customer({ url }: { url: string }) {
   const { favorites, merchants } = useShop();
   const [edit, setEdit] = useState("");
   if (!profile) return <LoginRequired />;
-  const signed = true;
+  const related = orders.flatMap((c) =>
+    c.orders.filter((o) =>
+      url.endsWith("reviews")
+        ? o.status === "DONE"
+        : url.endsWith("refunds")
+          ? (["CANCELLED", "REFUNDED"].includes(o.status) &&
+              c.status !== "EXPIRED") ||
+            !!o.issue?.refund
+          : o.issue?.type ===
+            (url.endsWith("returns") ? "return" : "complaint"),
+    ),
+  );
   const title = menu.find(([path]) => path === url)?.[1];
   return (
     <main className="desk grid items-start gap-5 md:grid-cols-[245px_minmax(0,1fr)]">
@@ -59,16 +70,8 @@ export function Customer({ url }: { url: string }) {
         <div className="line">
           <User className="size-11 rounded-full bg-mint/50 p-3 text-primary" />
           <div className="min-w-0">
-            <b className="block truncate">
-              {signed ? profile.name : "Akun demo"}
-            </b>
-            {signed ? (
-              <p className="muted truncate">{profile.email}</p>
-            ) : (
-              <Link href="/login" className="font-bold text-brand">
-                Masuk / Daftar
-              </Link>
-            )}
+            <b className="block truncate">{profile.name}</b>
+            <p className="muted truncate">{profile.email}</p>
           </div>
         </div>
         <nav className="rail gap-1 md:grid">
@@ -85,18 +88,14 @@ export function Customer({ url }: { url: string }) {
               {label}
             </Link>
           ))}
-          {signed && (
-            <button className="line p-3 text-destructive" onClick={logout}>
-              <LogOut />
-              Keluar
-            </button>
-          )}
+          <button className="line p-3 text-destructive" onClick={logout}>
+            <LogOut />
+            Keluar
+          </button>
         </nav>
       </aside>
       <section className="min-w-0 space-y-5">
-        <h1 className="text-2xl font-extrabold">
-          {url === "/account" ? "Halo, " + profile.name : title}
-        </h1>
+        <h1 className="text-2xl font-extrabold">{title}</h1>
         {url === "/account" && (
           <>
             <div className="grid grid-cols-3 gap-2">
@@ -386,44 +385,31 @@ export function Customer({ url }: { url: string }) {
           "/account/refunds",
         ].includes(url) && (
           <div className="panel grid gap-4">
-            <p>
-              {url.endsWith("reviews")
-                ? "Ulas produk setelah pesanan selesai."
-                : "Status komplain, retur, dan refund"}
-            </p>
-            {orders.flatMap((c) =>
-              c.orders
-                .filter((o) =>
-                  url.endsWith("reviews")
-                    ? o.status === "DONE"
-                    : url.endsWith("refunds")
-                      ? (["CANCELLED", "REFUNDED"].includes(o.status) &&
-                          c.status !== "EXPIRED") ||
-                        !!o.issue?.refund
-                      : o.issue?.type ===
-                        (url.endsWith("returns") ? "return" : "complaint"),
-                )
-                .map((o) => (
-                  <Link
-                    key={o.id}
-                    className="outline-btn"
-                    href={
-                      "/orders/" +
-                      o.id +
-                      (url.endsWith("reviews") ? "/review" : "")
-                    }
-                  >
-                    {o.id} ·{" "}
-                    {url.endsWith("refunds")
-                      ? rupiah(
-                          ["CANCELLED", "REFUNDED"].includes(o.status)
-                            ? o.amount
-                            : (o.issue?.refund ?? 0),
-                        )
-                      : (o.issue?.status ?? o.storeId)}
-                  </Link>
-                )),
+            {!related.length && (
+              <p>
+                {url.endsWith("reviews")
+                  ? "Belum ada pesanan selesai."
+                  : "Belum ada pengajuan."}
+              </p>
             )}
+            {related.map((o) => (
+              <Link
+                key={o.id}
+                className="outline-btn"
+                href={
+                  "/orders/" + o.id + (url.endsWith("reviews") ? "/review" : "")
+                }
+              >
+                {o.id} ·{" "}
+                {url.endsWith("refunds")
+                  ? rupiah(
+                      ["CANCELLED", "REFUNDED"].includes(o.status)
+                        ? o.amount
+                        : (o.issue?.refund ?? 0),
+                    )
+                  : (o.issue?.status ?? o.storeId)}
+              </Link>
+            ))}
             <Link href="/orders">Semua pesanan</Link>
           </div>
         )}

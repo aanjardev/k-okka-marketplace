@@ -379,7 +379,7 @@ export function Operations({
   if (s === "shipping" && !seller)
     return (
       <section className="panel space-y-4">
-        <h2 className="heading">Monitor pengiriman</h2>
+        {!orders.length && <p>Belum ada pengiriman.</p>}
         {orders.map((o) => (
           <Link key={o.id} className="row" href={"/admin/orders/" + o.id}>
             {o.id} · {o.shipping} · {o.tracking ?? "Menunggu resi"}
@@ -506,7 +506,7 @@ export function Operations({
       <section className="panel space-y-5">
         <h1 className="heading">{shop?.name}</h1>
         <Status value={shop?.state ?? "PENDING"} />
-        <p>{shop?.reason || "Informasi status verifikasi toko"}</p>
+        {shop?.reason && <p>{shop.reason}</p>}
         <div className="row">
           <Link href="/seller/profile" className="action">
             Kelola profil
@@ -855,7 +855,6 @@ export function Operations({
   if (["refunds", "disputes", "returns", "complaints"].includes(s))
     return (
       <section className="panel space-y-4">
-        <h2 className="heading">Pengajuan pembeli</h2>
         {!orders.some((o) => o.issue) && <p>Belum ada pengajuan.</p>}
         {orders.map(
           (o) =>

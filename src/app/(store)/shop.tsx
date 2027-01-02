@@ -24,16 +24,7 @@ import { useMarket } from "@/components/market";
 import { useDraft } from "@/lib/draft";
 export type Basket = Record<string, number>;
 function useShopState() {
-  const {
-    user,
-    sold,
-    now,
-    products: all,
-    stores,
-    reviews,
-    run,
-    local,
-  } = useMarket();
+  const { user, sold, now, products: all, stores, reviews, run } = useMarket();
   const merchants = stores
     .filter((s) => s.state === "ACTIVE")
     .map((s) => ({
@@ -166,7 +157,6 @@ function useShopState() {
     modal.current?.showModal();
   }
   return {
-    local,
     products,
     merchants,
     cart,
@@ -415,17 +405,7 @@ export default function Store({ children }: { children: React.ReactNode }) {
           </div>
         </header>
         {children}
-        {secure ? (
-          <footer className="bg-white py-8">
-            <div className="wrap row muted">
-              <span className="line">
-                <Lock />
-                {shop.local ? "Mode lokal · Pembayaran simulasi" : "K-OkkA"}
-              </span>
-              © 2026 K-OkkA Marketplace
-            </div>
-          </footer>
-        ) : (
+        {!secure && (
           <footer className="mt-10 bg-white py-10 shadow-sm">
             <div className="wrap grid grid-cols-2 gap-6 text-sm md:grid-cols-4">
               <div>
@@ -449,10 +429,10 @@ export default function Store({ children }: { children: React.ReactNode }) {
                   Hubungi Kami
                 </Link>
                 <Link className="block" href="/chat">
-                  Help Center & Chat
+                  Chat toko
                 </Link>
                 <Link className="block" href="/orders">
-                  Track Package
+                  Lacak pesanan
                 </Link>
                 <Link className="block" href="/cart">
                   Shopping Cart
@@ -473,7 +453,7 @@ export default function Store({ children }: { children: React.ReactNode }) {
                   Flash Deals
                 </Link>
                 <Link href="/#catalog" className="block">
-                  Trending Now
+                  Rekomendasi
                 </Link>
               </div>
               <div className="space-y-3">

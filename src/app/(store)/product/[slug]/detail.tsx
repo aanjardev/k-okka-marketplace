@@ -183,15 +183,15 @@ function Item({ p }: { p: Listing }) {
               <span className="text-secondary">Stok {stock[v.id]}</span>
             </div>
           </div>
-          <div>
-            <h2 className="line mb-2 font-bold">
-              <Tags />
-              Harga Grosir
-            </h2>
-            {v.wholesale
-              ? rupiah(v.wholesale) + " per paket mulai 10 paket"
-              : "Harga satuan berlaku untuk semua jumlah"}
-          </div>
+          {v.wholesale && (
+            <div>
+              <h2 className="line mb-2 font-bold">
+                <Tags />
+                Harga Grosir
+              </h2>
+              {rupiah(v.wholesale)} per paket mulai 10 paket
+            </div>
+          )}
           <div className="line flex-wrap">
             {p.variants.map((variant, i) => (
               <button

@@ -3,7 +3,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Lock, ArrowRight, Store, User } from "@/components/icons";
+import { ArrowRight, Store, User } from "@/components/icons";
 import { authRequest, useMarket } from "@/components/market";
 const titles: Record<string, string> = {
   login: "Masuk Pelanggan",
@@ -126,18 +126,6 @@ export default function Auth({ view: v }: { view: string }) {
           className="object-cover"
           alt="Bolu pisang K-OkkA"
         />
-        <div className="absolute inset-0 flex flex-col justify-end bg-linear-to-t from-inverse via-inverse/25 to-transparent p-12 text-white">
-          <span className="font-bold tracking-widest text-mint">
-            {sellerFlow ? "K-OKKA SELLER CENTER" : "K-OKKA MARKETPLACE"}
-          </span>
-          <p className="mt-4 max-w-md text-4xl leading-tight font-extrabold">
-            {sellerFlow
-              ? "Kelola produk, pesanan, dan penjualan toko Anda."
-              : admin
-                ? "Kelola toko dan pesanan dalam satu tempat."
-                : "Bolu pisang untuk setiap momen."}
-          </p>
-        </div>
       </aside>
       <section className="m-auto w-full max-w-md space-y-6 p-6 text-sm">
         <Link href="/">
@@ -151,32 +139,12 @@ export default function Auth({ view: v }: { view: string }) {
         <h1 className="mt-8 text-3xl font-extrabold">{titles[v]}</h1>
         {v === "session-expired" ? (
           <>
-            <p>Masuk kembali untuk melanjutkan belanja.</p>
             <Link className="action" href="/login">
               Masuk kembali
             </Link>
           </>
         ) : (
           <>
-            <p className="notice line">
-              {sellerFlow ? (
-                <Store className="shrink-0" />
-              ) : (
-                <Lock className="shrink-0" />
-              )}
-              {verify || reset
-                ? "Masukkan kode 6 digit. " +
-                  (local
-                    ? "Mode lokal, lihat terminal server."
-                    : "Periksa email Anda.")
-                : sellerFlow
-                  ? reg
-                    ? "Buat akun K-OkkA untuk mulai membuka toko."
-                    : "Gunakan email pemilik atau staf toko untuk masuk ke Seller Center."
-                  : admin
-                    ? "Khusus administrator K-OkkA."
-                    : "Masuk untuk berbelanja dan melacak pesanan Anda."}
-            </p>
             <form
               className="form-stack"
               onSubmit={(e) => {
@@ -197,7 +165,7 @@ export default function Auth({ view: v }: { view: string }) {
               )}
               {verify || reset ? (
                 <label>
-                  Kode 6 digit
+                  Kode 6 digit {local ? "dari terminal server" : "dari email"}
                   <input
                     required
                     name="code"
@@ -315,11 +283,11 @@ export default function Auth({ view: v }: { view: string }) {
               }
             >
               {admin
-                ? "Kembali ke toko"
+                ? "Kembali ke beranda"
                 : seller
-                  ? "Belum punya akun? Daftar untuk berjualan"
+                  ? "Daftar sebagai seller"
                   : v === "login"
-                    ? "Belum punya akun? Daftar"
+                    ? "Daftar akun"
                     : "Kembali ke halaman masuk"}
             </Link>
             {(seller || v === "login") && (

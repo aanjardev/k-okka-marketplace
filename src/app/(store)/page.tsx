@@ -6,14 +6,11 @@ import {
   Menu,
   Flame,
   ShieldCheck,
-  Truck,
   ChevronLeft,
   ChevronRight,
   ArrowRight,
-  Zap,
   Ticket,
   GraduationCap,
-  Waves,
   LayoutGrid,
   CakeSlice,
   Coffee,
@@ -23,11 +20,10 @@ import {
   Cookie,
   Tags,
   Verified,
-  MessagesSquare,
 } from "@/components/icons";
 import { useRouter } from "next/navigation";
 import { useMarket } from "@/components/market";
-import { slugify } from "@/lib/catalog";
+import { rupiah, slugify } from "@/lib/catalog";
 import { Address, useShop } from "./shop";
 function Timer({ until }: { until: Date }) {
   const [seconds, setSeconds] = useState(0);
@@ -78,21 +74,9 @@ const names = [
   "Lihat Semua",
 ];
 const slides = [
-  [
-    "Bolu Pisang Cokelat Pilihan",
-    "Nikmati bolu pisang lembut dengan taburan cokelat. Pilih paket favoritmu untuk teman ngopi atau bekal bersama keluarga.",
-    "original",
-  ],
-  [
-    "Paket Keluarga: 5 Bungkus Bolu Pisang",
-    "Bawa camilan untuk piknik bersama keluarga. Satu paket berisi lima bungkus bolu pisang cokelat.",
-    "piknik",
-  ],
-  [
-    "Paket Grosir: Lebih Hemat",
-    "Pesan sepuluh bungkus sekaligus untuk dibagikan ke teman kantor atau acara keluarga.",
-    "promo",
-  ],
+  ["Bolu Pisang Cokelat Pilihan", "original"],
+  ["Paket Keluarga · 5 Bungkus", "piknik"],
+  ["Paket Grosir · 10 Bungkus", "promo"],
 ];
 export default function Home() {
   const { content, vouchers } = useMarket();
@@ -102,9 +86,10 @@ export default function Home() {
   const [slide, setSlide] = useState(0);
   const [sort, setSort] = useState("Untuk Anda");
   const banner = content.filter((c) => c.kind === "banner" && c.active)[slide];
-  const [title, desc, slug] = banner
-    ? [banner.title, banner.body, products[slide]?.id]
+  const [title, slug] = banner
+    ? [banner.title, products[slide]?.id]
     : slides[slide];
+  const wholesale = products.find((p) => p.id === "promo");
   const [expanded, setExpanded] = useState(false);
   const tabs = [
     "Untuk Anda",
@@ -170,26 +155,14 @@ export default function Home() {
       </section>
       <main className="wrap space-y-6 md:space-y-8 md:pt-6">
         <section className="grid gap-6 lg:grid-cols-10">
-          <div className="promo relative isolate flex min-h-64 flex-col justify-between overflow-hidden rounded-xl p-5 text-white shadow-sm md:min-h-[352px] md:p-8 lg:col-span-7">
-            <div key={slug} className="banner space-y-3">
-              <div className="line flex-wrap text-[11px] leading-[14px] font-bold [&_.symbol]:size-3.5">
-                <span className="line rounded-full bg-mint px-3 py-1 text-primary md:bg-promo md:text-white">
-                  <Zap className="fill-current" />
-                  PEKAN PROMO
-                </span>
-                <span className="hidden rounded-full bg-white/15 px-3 py-1 md:inline">
-                  Pilihan toko lokal
-                </span>
-                <span className="line hidden rounded-full bg-white/15 px-3 py-1 md:flex">
-                  <Truck /> Pengiriman per toko
-                </span>
-              </div>
+          <div className="promo relative isolate flex min-h-52 flex-col justify-between overflow-hidden rounded-xl p-5 text-white shadow-sm md:min-h-[272px] md:p-8 lg:col-span-7">
+            <div key={slug} className="banner my-auto space-y-3">
               <h1 className="max-w-[80%] text-[26px] leading-[34px] font-extrabold md:max-w-xl md:text-4xl md:leading-[45px]">
                 {title}
               </h1>
-              <p className="text-[13px] leading-[18px] text-white/90 md:text-sm md:leading-[22px]">
-                {desc}
-              </p>
+              {banner?.body && (
+                <p className="text-sm text-white/90">{banner.body}</p>
+              )}
               <div className="line pt-2">
                 <Link
                   className="action bg-white px-6 text-primary shadow-md hover:brightness-105 md:bg-promo md:text-white md:hover:bg-promo"
@@ -209,7 +182,6 @@ export default function Home() {
                 </a>
               </div>
             </div>
-            <Waves className="absolute right-4 bottom-10 -z-10 size-20! text-white/15 md:hidden" />
             <div className="row pt-4 max-md:justify-end">
               <div className="line">
                 {slides.map(([t], i) => (
@@ -243,41 +215,38 @@ export default function Home() {
                 className={`flex flex-col justify-between rounded-xl p-4 shadow-xs ${i ? "bg-surface-low" : "bg-white"}`}
               >
                 <div className="row">
-                  <div>
-                    <b
-                      className={`rounded-sm px-2 py-0.5 text-[11px] ${i ? "bg-surface-high text-primary" : "bg-peach text-[#341100]"}`}
-                    >
-                      {i ? "PANDUAN PRAKTIS" : "FLASH COUPON"}
-                    </b>
-                    <h2 className="heading">
-                      {i
-                        ? "Paket Grosir Bolu"
-                        : offer
-                          ? "Diskon " + offer.discount + "%"
-                          : "Promo Toko"}
-                    </h2>
-                  </div>
+                  <h2 className="heading">
+                    {i
+                      ? "Paket Grosir Bolu"
+                      : offer
+                        ? "Diskon " + offer.discount + "%"
+                        : "Promo Toko"}
+                  </h2>
                   <span
                     className={`rounded-full p-2.5 ${i ? "bg-primary/10 text-primary" : "bg-peach/50 text-secondary"}`}
                   >
                     <Icon />
                   </span>
                 </div>
-                <p className="mb-auto mt-1 text-[13px] leading-[18px] text-ink">
-                  {i
-                    ? "Sepuluh bungkus bolu untuk acara dan hampers."
-                    : "Cek syarat voucher saat checkout."}
-                </p>
+                {!i && offer && offer.minimum > 0 && (
+                  <p className="text-sm">
+                    Min. belanja {rupiah(offer.minimum)}
+                  </p>
+                )}
                 <div className="row text-xs font-bold text-primary">
                   <span className={i ? "" : "font-medium text-ink"}>
-                    {i ? "Mulai Rp 200.000" : (offer?.code ?? "Lihat promo")}
+                    {i
+                      ? wholesale
+                        ? rupiah(wholesale.price)
+                        : null
+                      : offer?.code}
                   </span>
                   {i ? (
                     <Link
                       className="rounded-lg bg-white px-3 py-1"
-                      href="/product/promo"
+                      href={wholesale ? "/product/promo" : "/products"}
                     >
-                      Pelajari
+                      Lihat produk
                     </Link>
                   ) : (
                     <button
@@ -286,7 +255,11 @@ export default function Home() {
                       }
                       className="rounded-md bg-primary px-3 py-1 text-white"
                     >
-                      {coupon ? "Diklaim" : "Klaim Kupon"}
+                      {!offer
+                        ? "Lihat promo"
+                        : coupon === offer.code
+                          ? "Diklaim"
+                          : "Klaim Kupon"}
                     </button>
                   )}
                 </div>
@@ -304,27 +277,20 @@ export default function Home() {
               className="line text-xs font-bold text-primary"
               onClick={() => show("Kategori")}
             >
-              Jelajahi Semua Kategori <ChevronRight />
+              Semua kategori <ChevronRight />
             </button>
           </div>
           <div className="grid grid-cols-8 gap-4">
             {categories.map((Icon, i) => (
               <button
-                className="group relative grid h-[120px] place-content-center justify-items-center gap-2 rounded-xl bg-white px-1 text-[13px] leading-4 font-semibold shadow-xs last:bg-surface-low hover:shadow-md"
+                className="group grid h-[120px] place-content-center justify-items-center gap-2 rounded-xl bg-white px-1 text-[13px] leading-4 font-semibold shadow-xs last:bg-surface-low hover:shadow-md"
                 key={i}
                 onClick={() => category(i)}
               >
                 <span
-                  className={`relative rounded-2xl p-4 motion-safe:transition-transform group-hover:-translate-y-1 ${i === 7 ? "bg-surface-high" : "bg-surface-low text-primary"}`}
+                  className={`rounded-2xl p-4 motion-safe:transition-transform group-hover:-translate-y-1 ${i === 7 ? "bg-surface-high" : "bg-surface-low text-primary"}`}
                 >
                   <Icon className="size-6!" />
-                  {i < 2 && (
-                    <span
-                      className={`absolute -top-1 -right-1 rounded-full px-1 text-[9px] leading-3 font-bold text-white ${i ? "bg-primary" : "bg-promo"}`}
-                    >
-                      {i ? "PREMIUM" : "POPULER"}
-                    </span>
-                  )}
                 </span>
                 {names[i]}
               </button>
@@ -341,9 +307,11 @@ export default function Home() {
                 <Flame className="md:size-4!" />{" "}
                 {sale.length ? "FLASH SALE" : "PRODUK PILIHAN"}
               </span>
-              <span className="hidden text-xs text-ink md:inline">
-                {sale.length ? "Berakhir dalam" : "Dari berbagai toko"}
-              </span>
+              {sale.length > 0 && (
+                <span className="hidden text-xs text-ink md:inline">
+                  Berakhir dalam
+                </span>
+              )}
               {sale[0]?.end && <Timer until={sale[0].end} />}
             </h2>
             <button
@@ -377,9 +345,8 @@ export default function Home() {
             <div>
               <h2 className="line heading">
                 <ShieldCheck className="text-primary" />
-                Official Store Pilihan
+                Toko Pilihan
               </h2>
-              <p className="muted">Produk pilihan dan pengiriman terlacak</p>
             </div>
             <button
               className="line text-xs font-semibold text-primary"
@@ -387,7 +354,7 @@ export default function Home() {
                 router.push("/stores");
               }}
             >
-              Lihat Semua Brand Resmi <ChevronRight />
+              Lihat semua toko <ChevronRight />
             </button>
           </div>
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -423,10 +390,7 @@ export default function Home() {
         <section id="catalog" className="space-y-3 md:space-y-4">
           <div className="row">
             <div>
-              <h2 className="heading md:text-2xl">Rekomendasi Untuk Anda</h2>
-              <p className="muted hidden md:block">
-                Pilihan bolu pisang dan paket favorit pembeli
-              </p>
+              <h2 className="heading md:text-2xl">Rekomendasi</h2>
             </div>
             <div className="rail max-w-full gap-2">
               {tabs.map((s, i) => (
@@ -464,20 +428,6 @@ export default function Home() {
             </button>
           )}
         </section>
-        <div className="panel row font-bold">
-          <span className="line">
-            <ShieldCheck />
-            Produk Original
-          </span>
-          <span className="line">
-            <Truck />
-            Pengiriman Terlacak
-          </span>
-          <Link className="line" href="/chat">
-            <MessagesSquare />
-            Layanan Pelanggan
-          </Link>
-        </div>
       </main>
     </>
   );

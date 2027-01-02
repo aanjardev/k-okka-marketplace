@@ -26,9 +26,11 @@ export function FlashCard({ p, percent }: { p: Product; percent: number }) {
           height={340}
           alt=""
         />
-        <span className="mini absolute top-2 left-2 bg-destructive text-white md:bg-promo">
-          {p.sale ? "-" + p.sale + "%" : "Pilihan"}
-        </span>
+        {p.sale > 0 && (
+          <span className="mini absolute top-2 left-2 bg-destructive text-white md:bg-promo">
+            -{p.sale}%
+          </span>
+        )}
       </div>
       <h3>{p.name}</h3>
       <div className="mt-1 flex flex-col">
@@ -83,11 +85,13 @@ export function ProductCard({ p }: { p: Product }) {
                 Official<span className="md:hidden"> Store</span>
               </span>
             )}
-            <span
-              className={`mini hidden md:flex ${p.label === "Bebas Ongkir" ? "bg-white/95 text-primary" : badge}`}
-            >
-              {p.label}
-            </span>
+            {p.label !== "Tersedia" && (
+              <span
+                className={`mini hidden md:flex ${p.label === "Bebas Ongkir" ? "bg-white/95 text-primary" : badge}`}
+              >
+                {p.label}
+              </span>
+            )}
           </div>
         </div>
         <h3>
@@ -102,7 +106,9 @@ export function ProductCard({ p }: { p: Product }) {
             <s className="text-[11px] text-subtle">{rupiah(p.normal)}</s>
           )}
         </div>
-        <span className={`mini mt-1 md:hidden ${badge}`}>{p.label}</span>
+        {p.label !== "Tersedia" && (
+          <span className={`mini mt-1 md:hidden ${badge}`}>{p.label}</span>
+        )}
       </Link>
       <div className="mt-2 flex items-center justify-between md:mt-1 md:block">
         <div>

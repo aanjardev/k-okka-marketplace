@@ -20,11 +20,7 @@ const pages: Record<string, string[]> = {
     "Pembayaran gagal?",
     "Buka Pesanan Saya dan pilih Lanjutkan pembayaran. Gunakan tombol simulasi tanpa mengirim uang.",
   ],
-  contact: [
-    "Hubungi Kami",
-    "Butuh bantuan terkait pesanan?",
-    "Gunakan chat toko untuk pertanyaan produk atau kirim tiket kepada admin melalui formulir ini.",
-  ],
+  contact: ["Hubungi Kami"],
   "how-to-order": [
     "Cara Belanja",
     "01 · Pilih paket",
@@ -37,7 +33,7 @@ const pages: Record<string, string[]> = {
   shipping: [
     "Pengiriman",
     "Pilihan pengiriman",
-    "Periksa biaya dan estimasi tiba pada langkah pengiriman. Tarif lokal dihitung per toko dan per kilogram.",
+    "Ongkir dihitung per toko berdasarkan berat paket. Pilih kurir saat checkout.",
     "Perubahan alamat",
     "Tambahkan alamat di Akun atau pilih alamat lain saat checkout. Perubahan setelah pemesanan tidak mengubah alamat pada invoice.",
   ],
@@ -70,9 +66,6 @@ export function Info({ view }: { view: string }) {
     <main className="desk">
       <div className="row rounded-2xl bg-primary p-6 text-white md:p-9">
         <div>
-          <p className="mb-2 text-xs font-bold tracking-widest text-mint">
-            K-OKKA · DEMO
-          </p>
           <h1 className="text-2xl font-extrabold">{title}</h1>
         </div>
         <Link href="/chat" className="outline-btn">

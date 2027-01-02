@@ -17,15 +17,7 @@ const next: Record<string, string> = {
   PROCESSING: "PACKED",
   PACKED: "SHIPPED",
 };
-export function Dashboard({
-  base,
-  path,
-  name,
-}: {
-  base: string;
-  path: string;
-  name: string;
-}) {
+export function Dashboard({ base, path }: { base: string; path: string }) {
   const { orders: all, run, products, user, local } = useMarket();
   const seller = base === "/seller";
   const [query, search] = useState("");
@@ -226,15 +218,7 @@ export function Dashboard({
   return (
     <>
       {!path && (
-        <div className="row">
-          <div>
-            <h1 className="text-2xl font-extrabold">
-              Selamat Datang Kembali, {name}
-            </h1>
-            <p className="muted mt-2">
-              Ringkasan penjualan dan operasional merchant
-            </p>
-          </div>
+        <div className="flex justify-end">
           <Link className="action" href={base + "/products/create"}>
             <PlusCircle />
             Tambah Produk Baru
@@ -305,7 +289,7 @@ export function Dashboard({
       )}
       <section className="panel space-y-5">
         <div className="row">
-          <h2 className="heading">Daftar Pesanan & Transaksi Masuk</h2>
+          <h2 className="heading">Daftar pesanan</h2>
           <a
             className="outline-btn"
             href={"data:text/csv;charset=utf-8," + encodeURIComponent(csv)}

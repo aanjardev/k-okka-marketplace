@@ -16,7 +16,6 @@ import {
   Mail,
   Bell,
   Wallet,
-  Calendar,
   Boxes,
   Star,
   Truck,
@@ -70,7 +69,7 @@ const entries = [
 ] as const;
 export function Portal({ base, path }: { base: string; path: string }) {
   const seller = base === "/seller";
-  const { user, local } = useMarket();
+  const { user } = useMarket();
   if (!user) return <LoginRequired portal={seller ? "seller" : "admin"} />;
   if (seller && user.staff?.store.state === "ACTIVE")
     return (
@@ -80,8 +79,8 @@ export function Portal({ base, path }: { base: string; path: string }) {
           <b>Staf · {user.staff.store.name}</b>
           <Link href="/seller/orders">Semua pesanan</Link>
         </div>
+        <h1 className="heading">Pesanan toko</h1>
         <Dashboard
-          name={user.name}
           base={base}
           path={path.startsWith("orders") ? path : "orders"}
         />
@@ -93,7 +92,7 @@ export function Portal({ base, path }: { base: string; path: string }) {
     return (
       <main className="desk">
         <section className="panel space-y-4">
-          <h1 className="heading">Mulai berjualan di K-OkkA</h1>
+          <h1 className="heading">Belum ada toko</h1>
           <Link className="action" href="/seller/register">
             Buka toko
           </Link>
@@ -140,10 +139,7 @@ export function Portal({ base, path }: { base: string; path: string }) {
           </Link>
         </div>
         <div className="rounded-2xl bg-primary p-7 text-white">
-          <p className="text-xs font-bold tracking-widest text-mint">
-            SELLER CENTER
-          </p>
-          <h1 className="mt-2 text-3xl font-extrabold">{title}</h1>
+          <h1 className="text-3xl font-extrabold">{title}</h1>
         </div>
         <Operations section={section} base={base} />
       </main>
@@ -163,8 +159,7 @@ export function Portal({ base, path }: { base: string; path: string }) {
     <div className="min-h-screen text-sm lg:grid lg:grid-cols-[275px_minmax(0,1fr)] [&_.symbol]:size-5">
       <aside className="bg-inverse p-5 text-[#eef0ff] print:hidden lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto">
         <Link href="/" className="line text-xl font-extrabold text-white">
-          <Store /> K-OkkA{" "}
-          <span className="rounded bg-brand px-2 text-xs">PRO</span>
+          <Store /> K-OkkA
         </Link>
         <p className="mb-5 pl-7 text-[10px] tracking-widest text-mint">
           {seller ? "SELLER CENTER" : "ADMIN PORTAL"}
@@ -209,12 +204,7 @@ export function Portal({ base, path }: { base: string; path: string }) {
       </aside>
       <div className="min-w-0">
         <header className="row min-h-16 bg-white px-6 py-3 shadow-sm print:hidden">
-          <b>
-            {seller ? "Seller Center" : "Admin Portal"} / {title}
-          </b>
-          <span className="line text-xs">
-            <Calendar /> {local ? "Lingkungan lokal" : "K-OkkA"}
-          </span>
+          <h1 className="heading">{title}</h1>
           <div className="line gap-4">
             <Link aria-label="Pesan" href={seller ? "/seller/chat" : "/chat"}>
               <Mail />
@@ -238,7 +228,6 @@ export function Portal({ base, path }: { base: string; path: string }) {
           </div>
         </header>
         <main className="space-y-6 p-4 md:p-6">
-          {path && <h1 className="text-2xl font-extrabold">{title}</h1>}
           {section === "product-reports" || section === "store-reports" ? (
             <Tickets
               admin
@@ -250,7 +239,7 @@ export function Portal({ base, path }: { base: string; path: string }) {
             section === "orders" ||
             section === "reports" ||
             section === "performance" ? (
-            <Dashboard base={base} path={path} name={name} />
+            <Dashboard base={base} path={path} />
           ) : section === "products" && id ? (
             <ProductEditor base={base} id={id} />
           ) : (
