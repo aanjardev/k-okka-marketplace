@@ -410,7 +410,7 @@ export default function Store({ children }: { children: React.ReactNode }) {
                 <p className="mt-3 muted">© 2026 K-OkkA Marketplace</p>
               </div>
               <div className="space-y-3">
-                <b>CUSTOMER CARE</b>
+                <h2 className="pb-1 font-bold">CUSTOMER CARE</h2>
                 <Link className="block" href="/account">
                   Akun Saya
                 </Link>
@@ -431,7 +431,7 @@ export default function Store({ children }: { children: React.ReactNode }) {
                 </Link>
               </div>
               <div className="space-y-3">
-                <b>SHOP & DISCOVER</b>
+                <h2 className="pb-1 font-bold">SHOP & DISCOVER</h2>
                 <Link className="block" href="/promos">
                   Promo & Voucher
                 </Link>
@@ -449,7 +449,7 @@ export default function Store({ children }: { children: React.ReactNode }) {
                 </Link>
               </div>
               <div className="space-y-3">
-                <b>MERCHANT TOOLS</b>
+                <h2 className="pb-1 font-bold">MERCHANT TOOLS</h2>
                 <Link className="block" href="/seller/register">
                   Buka Toko
                 </Link>
