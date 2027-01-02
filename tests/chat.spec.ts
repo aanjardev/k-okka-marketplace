@@ -25,6 +25,32 @@ test("chat produk, balasan seller, lampiran dan status dibaca", async ({
   }
   await page.setViewportSize({ width: 390, height: 820 });
   await login(page, "buyer");
+  await page.goto("/chat");
+  const newChat = page.getByRole("button", { name: "Chat baru" });
+  const picker = page.getByRole("dialog", { name: "Chat baru" });
+  const shop = picker.getByRole("button", { name: /K-OkkA Official/ });
+  await newChat.click();
+  await expect(picker).toBeVisible();
+  const find = picker.getByRole("searchbox");
+  await find.fill("tak-ada-toko-ini");
+  await expect(picker.getByRole("status")).toHaveText("Toko tidak ditemukan");
+  await find.fill("okka official");
+  await shop.click();
+  await expect(picker).not.toBeVisible();
+  await expect(page).toHaveURL(/chat\?store=k-okka-official$/);
+  const first = "Halo toko " + Date.now();
+  await page.getByLabel("Tulis pesan").fill(first);
+  await page.getByRole("button", { name: "Kirim", exact: true }).click();
+  await expect(page.getByRole("log").getByText(first)).toBeVisible({
+    timeout: 12000,
+  });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await newChat.click();
+  await expect(find).toHaveValue("");
+  await expect(shop).toContainText("Lanjutkan");
+  await shop.click();
+  await expect(page.getByRole("log").getByText(first)).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 820 });
   await page.goto("/product/original");
   await page
     .getByRole("link", { name: "Chat Penjual", exact: true })
@@ -50,6 +76,7 @@ test("chat produk, balasan seller, lampiran dan status dibaca", async ({
     .getByRole("navigation", { name: "Daftar percakapan" })
     .getByText(text)
     .click();
+  await expect(other.getByRole("log").getByText(first)).toBeVisible();
   await other.getByRole("button", { name: "Balas pesan" }).last().click();
   const answer = "Masih tersedia, Kak. " + Date.now();
   await other.getByLabel("Tulis pesan").fill(answer);

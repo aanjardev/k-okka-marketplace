@@ -94,6 +94,104 @@ function Name({ t }: { t: Thread }) {
 }
 const control =
   "inline-grid size-10 shrink-0 place-items-center rounded-full text-primary hover:bg-mint/40 disabled:opacity-40";
+function NewChat({
+  threads,
+  onSelect,
+}: {
+  threads: Thread[];
+  onSelect: (id: string) => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [query, setQuery] = useState("");
+  const stores = threads.filter((t) => !t.disabled);
+  const terms = query.trim().toLowerCase().split(/\s+/);
+  const matches = stores.filter((t) =>
+    terms.every((term) =>
+      (t.name + " " + (t.city ?? "")).toLowerCase().includes(term),
+    ),
+  );
+  return (
+    <>
+      <button
+        type="button"
+        className="line rounded-full bg-primary px-3 py-2 text-xs font-bold text-white hover:bg-brand"
+        aria-haspopup="dialog"
+        onClick={() => dialog.current?.showModal()}
+      >
+        <Plus className="size-4" />
+        Chat baru
+      </button>
+      <dialog
+        ref={dialog}
+        aria-label="Chat baru"
+        onClose={() => setQuery("")}
+        className="m-auto max-h-[85dvh] w-[min(94vw,460px)] max-w-none overflow-hidden rounded-2xl bg-white p-0 text-ink shadow-xl backdrop:bg-black/40 max-sm:mb-0 max-sm:w-full max-sm:rounded-b-none"
+      >
+        <div className="flex max-h-[85dvh] flex-col">
+          <div className="space-y-3 border-b border-surface-high p-4">
+            <div className="row">
+              <h2 className="heading">Pilih toko</h2>
+              <button
+                type="button"
+                className={control}
+                aria-label="Tutup"
+                onClick={() => dialog.current?.close()}
+              >
+                <X />
+              </button>
+            </div>
+            <label className="line rounded-xl bg-surface-low px-3 focus-within:ring-1 focus-within:ring-brand">
+              <Search className="size-4 text-subtle" />
+              <input
+                autoFocus
+                type="search"
+                aria-label="Cari nama toko atau kota"
+                placeholder="Cari nama toko atau kota"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                className="min-w-0 flex-1 py-3 text-sm outline-none"
+              />
+            </label>
+          </div>
+          <div className="min-h-0 overflow-y-auto overscroll-contain p-2">
+            {!matches.length && (
+              <p role="status" className="p-5 text-center text-sm text-subtle">
+                {stores.length
+                  ? "Toko tidak ditemukan"
+                  : "Belum ada toko yang bisa dihubungi"}
+              </p>
+            )}
+            {matches.map((t) => (
+              <button
+                type="button"
+                key={t.id}
+                className="line w-full gap-3 rounded-xl p-3 text-left hover:bg-mint/30 focus-visible:bg-mint/30"
+                onClick={() => {
+                  dialog.current?.close();
+                  onSelect(t.id);
+                }}
+              >
+                <Avatar t={t} />
+                <span className="min-w-0 flex-1">
+                  <Name t={t} />
+                  <span className="block truncate text-xs text-subtle">
+                    {t.city}
+                  </span>
+                </span>
+                {t.messages.length > 0 && (
+                  <span className="text-xs font-semibold text-primary">
+                    Lanjutkan
+                  </span>
+                )}
+                <ChevronRight className="size-4 text-primary" />
+              </button>
+            ))}
+          </div>
+        </div>
+      </dialog>
+    </>
+  );
+}
 export function Conversations({ seller = false }: { seller?: boolean }) {
   const { user, messages, stores, products, purchases } = useMarket();
   const params = useSearchParams(),
@@ -155,12 +253,9 @@ export function Conversations({ seller = false }: { seller?: boolean }) {
   );
   const unread = list.reduce((sum, t) => sum + t.unread, 0);
   const query = q.trim().toLowerCase();
-  const directory =
-    tab === "Toko" ||
-    (!seller && tab === "Semua" && !list.some((t) => t.messages.length));
   const shown = list.filter(
     (t) =>
-      (directory || t.messages.length || (query && tab === "Semua")) &&
+      (t.messages.length > 0 || t.id === selected) &&
       (tab !== "Belum dibaca" || t.unread || t.id === selected) &&
       (t.name.toLowerCase().includes(query) ||
         t.messages.some((m) => m.body.toLowerCase().includes(query))),
@@ -194,16 +289,16 @@ export function Conversations({ seller = false }: { seller?: boolean }) {
               )}
             </h2>
             {!seller && (
-              <button
-                className="line rounded-full bg-mint/30 px-3 py-2 text-xs font-bold text-primary hover:bg-mint/60"
-                onClick={() => {
-                  select("Toko");
+              <NewChat
+                threads={list}
+                onSelect={(id) => {
+                  select("Semua");
                   search("");
+                  router.push("/chat?" + new URLSearchParams({ store: id }), {
+                    scroll: false,
+                  });
                 }}
-              >
-                <Plus className="size-4" />
-                Chat baru
-              </button>
+              />
             )}
           </div>
           <label className="line rounded-xl bg-surface-low px-3 text-subtle focus-within:ring-1 focus-within:ring-brand">
@@ -220,10 +315,7 @@ export function Conversations({ seller = false }: { seller?: boolean }) {
             />
           </label>
           <div className="flex flex-wrap gap-1">
-            {(seller
-              ? ["Semua", "Belum dibaca"]
-              : ["Semua", "Belum dibaca", "Toko"]
-            ).map((label) => (
+            {["Semua", "Belum dibaca"].map((label) => (
               <button
                 key={label}
                 className="chip px-2!"
@@ -239,11 +331,6 @@ export function Conversations({ seller = false }: { seller?: boolean }) {
           aria-label="Daftar percakapan"
           className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2"
         >
-          {directory && (
-            <p className="px-3 py-2 text-xs font-bold text-subtle">
-              Pilih toko
-            </p>
-          )}
           {!shown.length && (
             <p className="p-5 text-center text-subtle">
               {query
@@ -330,7 +417,11 @@ export function Conversations({ seller = false }: { seller?: boolean }) {
             <MessagesSquare className="size-10" />
           </span>
           <h2 className="heading">
-            {selected ? "Percakapan tidak tersedia" : "Pilih percakapan"}
+            {selected
+              ? "Percakapan tidak tersedia"
+              : list.some((t) => t.messages.length)
+                ? "Pilih percakapan"
+                : "Belum ada percakapan"}
           </h2>
           {selected && (
             <Link href={base} className="outline-btn">
