@@ -236,7 +236,13 @@ export function Transaction({ view, id }: { view: string; id: string }) {
                 </Link>
                 <Link
                   className="outline-btn"
-                  href={"/chat?store=" + order.storeId}
+                  href={
+                    "/chat?" +
+                    new URLSearchParams({
+                      store: order.storeId,
+                      order: order.id,
+                    })
+                  }
                 >
                   Chat penjual
                 </Link>

@@ -1,3 +1,7 @@
+import ArrowDownAsset from "@material-symbols/svg-400/outlined/arrow_downward.svg";
+import CopyAsset from "@material-symbols/svg-400/outlined/content_copy.svg";
+import ChecksAsset from "@material-symbols/svg-400/outlined/done_all.svg";
+import ReplyAsset from "@material-symbols/svg-400/outlined/reply.svg";
 import SupportAsset from "@material-symbols/svg-400/outlined/support_agent.svg";
 import ReturnBoxAsset from "@material-symbols/svg-400/outlined/assignment_return.svg";
 import DevicesAsset from "@material-symbols/svg-400/outlined/devices.svg";
@@ -135,3 +139,7 @@ export const History = symbol(HistoryAsset);
 export const Devices = symbol(DevicesAsset);
 export const ReturnBox = symbol(ReturnBoxAsset);
 export const Support = symbol(SupportAsset);
+export const Reply = symbol(ReplyAsset);
+export const Checks = symbol(ChecksAsset);
+export const Copy = symbol(CopyAsset);
+export const ArrowDown = symbol(ArrowDownAsset);

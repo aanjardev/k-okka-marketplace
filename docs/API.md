@@ -41,3 +41,12 @@ Status 400 menunjukkan isian tidak valid, 401 memerlukan sesi, 403 akses ditolak
 
 - Untuk mengedit, sertakan `id` dan `version` dari alamat tersimpan. Kedua kolom ini juga diperlukan untuk `primaryAddress` dan `removeAddress`. Jika versi berubah, muat ulang alamat sebelum mengirim ulang.
 - Pilihan tujuan sementara disimpan per tab. Checkout mengirim `address` dan `addressVersion`. Lengkapi alamat lama yang belum memiliki data penerima atau wilayah sebelum checkout. Pesanan menyimpan salinan alamat saat transaksi.
+
+## Chat pembeli dan toko
+
+Gunakan `POST /api/market` dengan sesi aktif. Pembeli membuka `/chat?store=<id>`, sedangkan pemilik toko membuka `/seller/chat?buyer=<id>`.
+
+- `message` menerima `storeId`, `body` hingga 1.400 karakter, dan `photo` dari unggahan privat. Isi teks atau foto wajib ada. Untuk membalas sebagai toko, sertakan `recipient` berisi ID pembeli yang pernah menghubungi toko tersebut.
+- Gunakan `requestKey` berupa UUID yang sama saat mengulang pengiriman pesan yang sama. Server mengembalikan ID pesan sebelumnya jika seluruh isinya cocok.
+- `replyToId` harus berasal dari percakapan yang sama. Sertakan salah satu dari `productId` atau `orderId` untuk menyertakan produk toko atau pesanan pembeli di toko tersebut.
+- `seen` menerima `seller` berupa boolean, `id` lawan bicara, dan `ids` berisi 1–100 ID pesan yang terlihat. Hanya pesan masuk dalam percakapan tersebut yang berubah.

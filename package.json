@@ -13,6 +13,7 @@
     "test:market": "node --env-file=.env tests/market.mjs",
     "test:stock": "tsx tests/stock.ts",
     "test": "vitest run tests/pricing.test.ts",
+    "test:chat": "playwright test tests/chat.spec.ts",
     "test:e2e": "playwright test tests/browser.spec.ts",
     "test:auth": "node --env-file=.env tests/auth.mjs",
     "env:local": "node scripts/env.mjs",

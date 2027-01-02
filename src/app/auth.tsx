@@ -108,7 +108,10 @@ export default function Auth({ view: v }: { view: string }) {
       const next = sessionStorage.getItem("next") || "/account";
       sessionStorage.removeItem("next");
       location.assign(
-        /^\/checkout\?buy=[a-z0-9_-]+&qty=[1-9]\d?$/i.test(next)
+        /^\/checkout\?buy=[a-z0-9_-]+&qty=[1-9]\d?$/i.test(next) ||
+          /^\/chat\?store=[a-z0-9_-]+(?:&(product|order)=[a-z0-9_-]+)?$/i.test(
+            next,
+          )
           ? next
           : /^\/[a-z0-9/-]+$/i.test(next) &&
               !/^\/(?:seller|admin)(?:\/|$)/i.test(next) &&

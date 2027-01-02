@@ -124,12 +124,34 @@ const upload = await fetch(origin + "/api/photo", {
 });
 assert.equal(upload.status, 200);
 const photo = (await upload.json()).id;
-await buyer({
+const chat = {
   action: "message",
+  requestKey: crypto.randomUUID(),
+  orderId: x.id,
   storeId: "k-okka-official",
   body: "Tes lampiran",
   photo,
-});
+};
+const sent = await buyer(chat);
+assert.equal((await buyer(chat)).id, sent.id);
+await buyer({ ...chat, body: "Perubahan" }, 409);
+await buyer({ ...chat, orderId: y.id }, 403);
+await buyer(
+  {
+    action: "message",
+    storeId: y.storeId,
+    body: "Lintas toko",
+    replyToId: sent.id,
+  },
+  403,
+);
+await s2({ action: "seen", id: a.user.id, seller: true, ids: [sent.id] });
+assert.equal(
+  (await buyer()).messages.find((m) => m.id === sent.id).read,
+  false,
+);
+await s1({ action: "seen", id: a.user.id, seller: true, ids: [sent.id] });
+assert.equal((await buyer()).messages.find((m) => m.id === sent.id).read, true);
 const image = origin + "/images/" + photo + ".webp";
 assert.equal((await fetch(image)).status, 404);
 assert.equal((await fetch(image, { headers: s2.headers })).status, 404);

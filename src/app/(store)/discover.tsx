@@ -66,8 +66,7 @@ function Results({ view, slug }: { view: string; slug?: string }) {
     if (!user) return login();
     void run("follow", { id: slug, remove: !remove });
   }
-  const { products, merchants, login, favorites, favorite, setChatProduct } =
-    useShop();
+  const { products, merchants, login, favorites, favorite } = useShop();
   const [city, setCity] = useState("");
   const [low, min] = useState("");
   const [high, max] = useState("");
@@ -184,10 +183,7 @@ function Results({ view, slug }: { view: string; slug?: string }) {
             </button>
             <Link
               className="outline-btn"
-              href="/chat"
-              onClick={() =>
-                setChatProduct(products.find((p) => p.store === shop)?.image)
-              }
+              href={"/chat?store=" + encodeURIComponent(shop.id)}
             >
               <MessagesSquare />
               Chat

@@ -2,6 +2,7 @@
 import Link from "next/link";
 
 import {
+  ArrowLeft,
   User,
   Store,
   LayoutDashboard,
@@ -69,7 +70,7 @@ const entries = [
 ] as const;
 export function Portal({ base, path }: { base: string; path: string }) {
   const seller = base === "/seller";
-  const { user } = useMarket();
+  const { user, messages } = useMarket();
   if (!user) return <LoginRequired portal={seller ? "seller" : "admin"} />;
   if (seller && user.staff?.store.state === "ACTIVE")
     return (
@@ -126,6 +127,7 @@ export function Portal({ base, path }: { base: string; path: string }) {
                 promotions: "Promosi Toko",
               } as Record<string, string>
             )[section]);
+  const chat = seller && section === "chat";
   const name = seller ? (shop?.name ?? user.name) : user.name;
   if (section === "register")
     return (
@@ -157,7 +159,12 @@ export function Portal({ base, path }: { base: string; path: string }) {
     );
   return (
     <div className="min-h-screen text-sm lg:grid lg:grid-cols-[275px_minmax(0,1fr)] [&_.symbol]:size-5">
-      <aside className="bg-inverse p-5 text-[#eef0ff] print:hidden lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto">
+      <aside
+        className={
+          "bg-inverse p-5 text-[#eef0ff] print:hidden lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto " +
+          (chat ? "max-lg:hidden" : "")
+        }
+      >
         <Link href="/" className="line text-xl font-extrabold text-white">
           <Store /> K-OkkA
         </Link>
@@ -204,10 +211,34 @@ export function Portal({ base, path }: { base: string; path: string }) {
       </aside>
       <div className="min-w-0">
         <header className="row min-h-16 bg-white px-6 py-3 shadow-sm print:hidden">
-          <h1 className="heading">{title}</h1>
-          <div className="line gap-4">
-            <Link aria-label="Pesan" href={seller ? "/seller/chat" : "/chat"}>
+          <h1 className="heading line">
+            {chat && (
+              <Link
+                href="/seller"
+                aria-label="Kembali ke Seller Center"
+                className="lg:hidden"
+              >
+                <ArrowLeft />
+              </Link>
+            )}
+            {title}
+          </h1>
+          <div className={chat ? "line gap-4 max-lg:hidden" : "line gap-4"}>
+            <Link
+              className="relative"
+              aria-label="Pesan"
+              href={seller ? "/seller/chat" : "/chat"}
+            >
               <Mail />
+              {messages.some(
+                (m) =>
+                  !m.read &&
+                  (seller
+                    ? !m.fromStore && m.storeId === shop?.id
+                    : m.fromStore && m.userId === user.id),
+              ) && (
+                <span className="absolute -top-1 -right-1 size-2.5 rounded-full bg-destructive" />
+              )}
             </Link>
             <Link aria-label="Pesanan masuk" href={base + "/orders"}>
               <Bell />
@@ -227,7 +258,7 @@ export function Portal({ base, path }: { base: string; path: string }) {
             </Link>
           </div>
         </header>
-        <main className="space-y-6 p-4 md:p-6">
+        <main className={chat ? "md:p-6" : "space-y-6 p-4 md:p-6"}>
           {section === "product-reports" || section === "store-reports" ? (
             <Tickets
               admin

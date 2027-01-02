@@ -24,7 +24,16 @@ import { useMarket } from "@/components/market";
 import { useDraft } from "@/lib/draft";
 export type Basket = Record<string, number>;
 function useShopState() {
-  const { user, sold, now, products: all, stores, reviews, run } = useMarket();
+  const {
+    user,
+    messages,
+    sold,
+    now,
+    products: all,
+    stores,
+    reviews,
+    run,
+  } = useMarket();
   const merchants = stores
     .filter((s) => s.state === "ACTIVE")
     .map((s) => ({
@@ -101,7 +110,6 @@ function useShopState() {
     ? Object.fromEntries(user.carts.map((c) => [c.variantId, c.qty]))
     : guest;
   const favorites = user?.favorites.map((f) => f.productId) ?? [];
-  const [chatProduct, setChatProduct] = useState<string>();
   const [query, setQuery] = useState("");
   const [coupon, setCoupon] = useDraft("voucher", "");
   const router = useRouter();
@@ -151,8 +159,9 @@ function useShopState() {
     stock,
     favorites,
     favorite,
-    chatProduct,
-    setChatProduct,
+    unreadChat: messages.filter(
+      (m) => m.userId === user?.id && m.fromStore && !m.read,
+    ).length,
     coupon,
     setCoupon,
     query,
@@ -311,9 +320,16 @@ export default function Store({ children }: { children: React.ReactNode }) {
                 <Link
                   aria-label="Chat"
                   href="/chat"
-                  className={shop.signed ? "" : "max-md:ml-auto"}
+                  className={
+                    shop.signed ? "relative" : "relative max-md:ml-auto"
+                  }
                 >
                   <MessagesSquare />
+                  {shop.unreadChat > 0 && (
+                    <span className="absolute -top-2 -right-2 min-w-4 rounded-full bg-destructive px-1 text-center text-[10px] font-bold text-white">
+                      {shop.unreadChat > 99 ? "99+" : shop.unreadChat}
+                    </span>
+                  )}
                 </Link>
                 <button
                   className={
@@ -397,7 +413,7 @@ export default function Store({ children }: { children: React.ReactNode }) {
           </div>
         </header>
         {children}
-        {!secure && (
+        {!secure && path !== "/chat" && (
           <footer className="mt-10 bg-white py-10 shadow-sm">
             <div className="wrap grid grid-cols-2 gap-6 text-sm md:grid-cols-4">
               <div>

@@ -57,7 +57,11 @@ export function LoginRequired({
           href={login}
           className="action"
           onClick={() => {
-            if (!portal) sessionStorage.setItem("next", location.pathname);
+            if (!portal)
+              sessionStorage.setItem(
+                "next",
+                location.pathname + (path === "/chat" ? location.search : ""),
+              );
           }}
         >
           {portal === "seller"

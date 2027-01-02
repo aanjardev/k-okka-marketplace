@@ -1,14 +1,8 @@
-"use client";
 import { Conversations } from "@/components/conversations";
-import { useShop } from "../shop";
 export default function Chat() {
-  const { chatProduct, products } = useShop();
   return (
-    <main className="desk">
-      <h1 className="heading">Chat &amp; Pesan</h1>
-      <Conversations
-        store={products.find((p) => p.id === chatProduct)?.storeId}
-      />
+    <main className="mx-auto max-w-6xl md:px-6 md:py-5">
+      <Conversations />
     </main>
   );
 }

@@ -383,6 +383,9 @@ model Withdrawal {
 }
 
 model Message {
+  replyToId String?
+  productId String?
+  orderId   String?
   photo     String?
   read      Boolean  @default(false)
   id        String   @id @default(cuid())

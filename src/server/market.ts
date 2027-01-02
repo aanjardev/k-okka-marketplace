@@ -166,8 +166,11 @@ export async function snapshot(userId?: string, source: Tx = db) {
             where: {
               OR: [{ userId: user.id }, ...(mine ? [{ storeId: mine }] : [])],
             },
-            include: { user: { select: { name: true } } },
-            orderBy: { createdAt: "asc" },
+            include: {
+              user: { select: { name: true } },
+              store: { select: { name: true } },
+            },
+            orderBy: [{ createdAt: "asc" }, { id: "asc" }],
           })
         : [],
       admin || mine
@@ -257,7 +260,7 @@ export async function mutate(tx: Tx, userId: string, input: unknown) {
   check(user && !user.suspended);
   const { store, admin } = user;
   const mine = store?.state === "ACTIVE" ? store.id : undefined;
-  if (!["cart", "message", "read", "view"].includes(action))
+  if (!["cart", "message", "seen", "read", "view"].includes(action))
     await tx.audit.create({
       data: { actor: userId, action, target: id ?? "" },
     });
@@ -696,17 +699,18 @@ export async function mutate(tx: Tx, userId: string, input: unknown) {
       break;
     case "seen": {
       check(id);
-      if (data.seller) {
-        check(mine);
-        await tx.message.updateMany({
-          where: { userId: id, storeId: mine, fromStore: false },
-          data: { read: true },
-        });
-      } else
-        await tx.message.updateMany({
-          where: { userId, storeId: id, fromStore: true },
-          data: { read: true },
-        });
+      const ids = z.array(text).min(1).max(100).parse(data.ids);
+      if (data.seller) check(mine);
+      await tx.message.updateMany({
+        where: {
+          id: { in: ids },
+          read: false,
+          ...(data.seller
+            ? { userId: id, storeId: mine, fromStore: false }
+            : { userId, storeId: id, fromStore: true }),
+        },
+        data: { read: true },
+      });
       break;
     }
     case "message": {
@@ -716,25 +720,73 @@ export async function mutate(tx: Tx, userId: string, input: unknown) {
         where: { id: storeId, ...availableStore },
       });
       if (fromStore) check(mine === storeId);
+      else check(storeId !== store?.id && storeId !== user.staff?.storeId);
       const buyer = fromStore ? text.parse(data.recipient) : userId;
       if (fromStore)
         check(await tx.message.count({ where: { storeId, userId: buyer } }));
-      await tx.message.create({
-        data: {
-          userId: buyer,
-          storeId,
-          body: long.parse(data.body),
-          photo: await validatePhoto(tx, userId, data.photo, false),
-          fromStore,
-        },
+      const thread = { userId: buyer, storeId };
+      const replyToId = text.nullish().parse(data.replyToId) ?? null;
+      const productId = text.nullish().parse(data.productId) ?? null;
+      const orderId = text.nullish().parse(data.orderId) ?? null;
+      const body = z
+        .string()
+        .trim()
+        .max(1400)
+        .parse(data.body ?? "");
+      const photo =
+        (await validatePhoto(tx, userId, data.photo, false)) ?? null;
+      check(body || photo, "Tulis pesan atau pilih gambar.", 400);
+      check(!(productId && orderId));
+      if (replyToId)
+        check(
+          await tx.message.findFirst({ where: { ...thread, id: replyToId } }),
+        );
+      if (productId)
+        check(
+          await tx.product.findFirst({
+            where: { storeId, id: productId, active: true, blocked: false },
+          }),
+        );
+      if (orderId)
+        check(
+          await tx.storeOrder.findFirst({
+            where: { storeId, id: orderId, checkout: { userId: buyer } },
+          }),
+        );
+      const record = {
+        ...thread,
+        body,
+        photo,
+        fromStore,
+        replyToId,
+        productId,
+        orderId,
+      };
+      const key = z.string().uuid().optional().parse(data.requestKey);
+      const messageId = key ? "msg-" + key : undefined;
+      if (messageId) {
+        const prior = await tx.message.findUnique({ where: { id: messageId } });
+        if (prior) {
+          check(
+            await tx.message.findFirst({ where: { id: messageId, ...record } }),
+            "Pesan berbeda. Coba lagi.",
+            409,
+          );
+          return messageId;
+        }
+      }
+      const sent = await tx.message.create({
+        data: { id: messageId, ...record },
       });
       await notify(
         tx,
         fromStore ? buyer : to.ownerId,
-        "Pesan baru · " + to.name,
-        fromStore ? "/chat" : "/seller/chat",
+        "Pesan baru · " + (fromStore ? to.name : user.name),
+        fromStore
+          ? "/chat?store=" + encodeURIComponent(storeId)
+          : "/seller/chat?buyer=" + encodeURIComponent(buyer),
       );
-      break;
+      return sent.id;
     }
     case "replyReview":
       check(id && mine);

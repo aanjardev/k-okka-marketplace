@@ -51,8 +51,7 @@ function Item({ p }: { p: Listing }) {
   const [qty, setQty] = useState(1);
   const zoom = useRef<HTMLDialogElement>(null);
   const [copied, setCopied] = useState("");
-  const { setChatProduct, change, stock, cart, favorite, favorites, filter } =
-    useShop();
+  const { change, stock, cart, favorite, favorites, filter } = useShop();
   const [added, setAdded] = useState(false);
   const available = Math.min(99, stock[v.id] ?? 0);
   const canAdd = qty + (cart[v.id] || 0) <= available;
@@ -150,8 +149,10 @@ function Item({ p }: { p: Listing }) {
               {p.store.name}
             </button>
             <Link
-              href="/chat"
-              onClick={() => setChatProduct(p.image)}
+              href={
+                "/chat?" +
+                new URLSearchParams({ store: p.storeId, product: p.id })
+              }
               className="outline-btn bg-white"
             >
               Chat Penjual
@@ -235,8 +236,10 @@ function Item({ p }: { p: Listing }) {
           </div>
           <div className="flex flex-wrap gap-2">
             <Link
-              href="/chat"
-              onClick={() => setChatProduct(p.image)}
+              href={
+                "/chat?" +
+                new URLSearchParams({ store: p.storeId, product: p.id })
+              }
               className="outline-btn"
             >
               <MessageCircle />
